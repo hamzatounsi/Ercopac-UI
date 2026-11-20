@@ -28,9 +28,10 @@ import { I18nService } from 'src/app/core/i18n/i18n.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { DepartmentHolidaysPanelComponent } from '../../components/department-holidays-panel/department-holidays-panel.component';
 import { currentWeek, overlaps, todayIso } from '../../utils/department-dates';
-
+import { DepartmentLoadResponse, LoadCell } from '../../models/department-load.model';
 type MainView = 'resource' | 'projects';
-export type WorkspaceTab = 'resources' | 'suppliers' | 'activities' | 'holidays';
+export type WorkspaceTab = 'resources' | 'suppliers' | 'activities' | 'holidays' | 'load';
+
 type ResourceView = 'table' | 'timeline';
 
 /** Headline figures of the department, computed from the overview and the supplier list. */
@@ -88,6 +89,7 @@ interface ActivityGridRow {
   barEnd: string | null;
   barLabel: string | null;
   barColor: string;
+  
 }
 
 type TimeFilterValue =
@@ -121,12 +123,13 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
 
   mainView: MainView = 'resource';
   timelineView: TimelineView = 'week';
-
+  loadResponse: DepartmentLoadResponse | null = null;
+  loadLoading = false;
   offset = 0;
   span = 52;
   colWidth = 72;
 
-  readonly tabs: WorkspaceTab[] = ['resources', 'suppliers', 'activities', 'holidays'];
+  readonly tabs: WorkspaceTab[] = ['resources', 'suppliers', 'activities', 'holidays', 'load'];
   activeTab: WorkspaceTab = 'resources';
   resourceView: ResourceView = 'table';
 
@@ -289,7 +292,9 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
     const last = cols[cols.length - 1];
     return `${this.formatShortDate(first.startDate)} – ${this.formatShortDate(last.endDate)}`;
   }
-
+  get firstRowCells(): LoadCell[] {
+    return this.loadResponse?.rows?.[0]?.cells || [];
+  }
   get todayLineLeft(): number | null {
     if (this.timelineView !== 'day') {
       return null;
@@ -686,27 +691,110 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
     return this.members.filter(member => this.isPerson(member));
   }
 
-  get tabCounts(): Record<WorkspaceTab, number | null> {
+   get tabCounts(): Record<WorkspaceTab, number | null> {
     return {
       resources: this.kpis?.resources ?? null,
       suppliers: this.context ? this.suppliers.length : null,
       activities: this.kpis?.openActivities ?? null,
-      holidays: this.kpis?.upcomingHolidays ?? null
+      holidays: this.kpis?.upcomingHolidays ?? null,
+      load: this.loadResponse ? this.loadResponse.rows.length : null // Affiche le nb de types de ressources
     };
   }
 
-  selectTab(tab: WorkspaceTab): void {
+    selectTab(tab: WorkspaceTab): void {
     if (this.activeTab === tab) {
       return;
     }
     this.activeTab = tab;
+    
+    // Chargement à la demande (lazy loading) pour optimiser les performances
+    if (tab === 'load' && !this.loadResponse && !this.loadLoading) {
+      this.loadLoadData();
+    }
+    
     if (tab === 'activities') {
       this.setMainView('projects');
     } else if (tab === 'resources' && this.resourceView === 'timeline') {
       this.setMainView('resource');
-    }
+ }
   }
 
+  private loadLoadData(force = false): void {
+    if (this.loadResponse && !force) return;
+    this.loadLoading = true;
+    const managerId = this.isDepartmentManager ? null : this.selectedManagerId;
+
+    this.myDepartmentService
+      .getDepartmentLoad(managerId, this.timelineView, this.offset, this.span)
+      .pipe(finalize(() => (this.loadLoading = false)))
+      .subscribe({
+        next: (response: DepartmentLoadResponse) => { this.loadResponse = response; },
+        error: () => { this.error = this.i18n.t('department.my.failedLoadOverview'); }
+      });
+  }
+
+  // ============================================================
+  // LOAD TAB — Helpers & Getters (INDISPENSABLES)
+  // ============================================================
+  loadChartMode: 'resources' | 'hours' = 'resources';
+
+  toggleLoadChartMode(m: 'resources' | 'hours'): void {
+    this.loadChartMode = m;
+  }
+
+  private static readonly LOAD_PALETTE = ['#2563eb', '#f97316', '#16a34a', '#a855f7', '#0891b2', '#e11d48', '#65a30d'];
+
+  typeColor(type: string): string {
+    let h = 0;
+    for (let i = 0; i < type.length; i++) h = (h * 31 + type.charCodeAt(i)) >>> 0;
+    return MyDepartmentPageComponent.LOAD_PALETTE[h % MyDepartmentPageComponent.LOAD_PALETTE.length];
+  }
+
+  getRowCapacity(row: any): number {
+    return row.cells?.[0]?.capacity ?? 0;
+  }
+
+  rowCapacityHours(row: any): number {
+    return this.getRowCapacity(row) * 40;
+  }
+
+  sumNeeded(i: number): number {
+    return (this.loadResponse?.rows ?? []).reduce((s, r) => s + (r.cells[i]?.resourcesNeeded ?? 0), 0);
+  }
+
+  sumHours(i: number): number {
+    return (this.loadResponse?.rows ?? []).reduce((s, r) => s + (r.cells[i]?.totalHours ?? 0), 0);
+  }
+
+  get loadChartScale(): number {
+    let max = 0;
+    for (const row of this.loadResponse?.rows ?? []) {
+      max = Math.max(max, this.loadChartMode === 'hours' ? this.rowCapacityHours(row) : this.getRowCapacity(row));
+      for (const c of row.cells ?? []) {
+        max = Math.max(max, this.loadChartMode === 'hours' ? c.totalHours : c.resourcesNeeded);
+      }
+    }
+    return Math.max(4, Math.ceil(max / 4) * 4);
+  }
+
+  get loadChartGroups(): { label: string; bars: { type: string; value: number; capacity: number; over: boolean; color: string }[] }[] {
+    const cols = this.loadResponse?.timelineColumns ?? [];
+    return cols.map((col, i) => {
+      const bars = (this.loadResponse?.rows ?? []).map(row => {
+        const cell = row.cells?.[i];
+        const value = this.loadChartMode === 'hours' ? (cell?.totalHours ?? 0) : (cell?.resourcesNeeded ?? 0);
+        const capacity = this.loadChartMode === 'hours' ? this.rowCapacityHours(row) : (cell?.capacity ?? 0);
+        return {
+          type: row.resourceType,
+          value,
+          capacity,
+          over: cell?.status === 'OVER_CAPACITY',
+          color: this.typeColor(row.resourceType)
+        };
+      }).filter(b => b.value > 0);
+      return { label: col.label, bars };
+    });
+  }
   /** Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern). */
   onTabKeydown(event: KeyboardEvent, index: number): void {
     const last = this.tabs.length - 1;

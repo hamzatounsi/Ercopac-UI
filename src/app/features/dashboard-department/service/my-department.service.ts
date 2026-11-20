@@ -9,7 +9,7 @@ import { CreateDepartmentHolidayRequest } from '../models/create-department-holi
 import { DepartmentContext } from '../models/department-context.model';
 import { DepartmentSupplier, SaveSupplierRequest } from '../models/department-supplier.model';
 import { API_DEPARTMENT_DASHBOARD_URL, API_SUPPLIERS_URL } from 'src/app/core/config/api.config';
-
+import { DepartmentLoadResponse } from '../models/department-load.model';
 @Injectable({
   providedIn: 'root'
 })
@@ -103,8 +103,27 @@ export class MyDepartmentService {
   private managerParams(managerId: number | null): HttpParams {
     return managerId == null ? new HttpParams() : new HttpParams().set('managerId', managerId);
   }
+  getDepartmentLoad(
+    managerId: number | null,
+    timelineView: string,
+    offset: number,
+    span: number
+  ): Observable<DepartmentLoadResponse> {
+    let params = new HttpParams()
+      .set('timelineView', timelineView)
+      .set('offset', offset.toString())
+      .set('span', span.toString());
+    
+    if (managerId) {
+      params = params.set('managerId', managerId.toString());
+    }
+
+    return this.http.get<DepartmentLoadResponse>(`${this.baseUrl}/load`, { params });
+  }
+  // 👆 FIN DU BLOC 👆
 
   getDepartments() {
     return this.http.get<string[]>(`${this.baseUrl}/departments`);
   }
 }
+

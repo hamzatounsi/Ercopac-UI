@@ -387,4 +387,126 @@
       [canManage]="!!context?.canManageHolidays" (changed)="onHolidaysChanged()">
     </app-department-holidays-panel>
   </section>
+   <!-- ============================================================ Load -->
+  <section id="dept-panel-load" role="tabpanel" aria-labelledby="dept-tab-load" class="dw-panel"
+           [hidden]="!overview || activeTab !== 'load'">
+    
+    <div class="dw-empty" *ngIf="loadLoading" aria-live="polite">
+      <span class="dw-spinner" aria-hidden="true"></span>
+      <p>{{ 'department.my.loadingLoadData' | translate }}</p>
+    </div>
+
+    <div *ngIf="!loadLoading && loadResponse" class="load-container">
+      <div class="load-kpis">
+        <div class="load-kpi-card">
+          <span class="material-symbols-outlined">trending_up</span>
+          <div>
+            <strong>{{ loadResponse.totalPeakResourcesNeeded }}</strong>
+            <span>{{ 'department.workspace.load.peakTotal' | translate }}</span>
+          </div>
+        </div>
+        <div class="load-kpi-card">
+          <span class="material-symbols-outlined">schedule</span>
+          <div>
+            <strong>{{ loadResponse.totalHours }} h</strong>
+            <span>{{ 'department.workspace.load.totalHours' | translate }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="load-table-wrap">
+        <table class="load-heatmap-table">
+          <thead>
+            <tr>
+              <th class="ld-type">{{ 'department.workspace.load.resourceType' | translate }}</th>
+              <th class="ld-peak">{{ 'department.workspace.load.peak' | translate }}</th>
+              <th class="ld-sum">Σ h</th>
+              <th *ngFor="let col of loadResponse.timelineColumns" class="ld-week">
+                <div class="ld-wk-label">{{ col.label }}</div>
+                <div class="ld-wk-sub">{{ col.subLabel }}</div>
+               
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of loadResponse.rows">
+              <td class="ld-type">
+                {{ row.resourceType }} ({{ getRowCapacity(row) }} {{ 'department.workspace.load.available' | translate }})
+              </td>
+              <td class="ld-peak"><div class="ld-num">{{ row.peakResourcesNeeded }}</div></td>
+              <td class="ld-sum"><div class="ld-hours">{{ row.totalHours }} h</div></td>
+              
+              <td *ngFor="let cell of row.cells"
+                  class="ld-cell"
+                  [class.over]="cell.status === 'OVER_CAPACITY'"
+                  [class.at]="cell.status === 'AT_CAPACITY'">
+                <ng-container *ngIf="cell.resourcesNeeded > 0 || cell.totalHours > 0; else dash">
+                  <div class="ld-num">{{ cell.resourcesNeeded }}</div>
+                  <div class="ld-hours">{{ cell.totalHours }}h</div>
+                </ng-container>
+                <ng-template #dash><span class="ld-dash">—</span></ng-template>
+              </td>
+            </tr>
+            <tr class="ld-total-row">
+              <td class="ld-type">{{ 'department.workspace.load.total' | translate }}</td>
+              <td class="ld-peak"><div class="ld-num">{{ loadResponse.totalPeakResourcesNeeded }}</div></td>
+              <td class="ld-sum"><div class="ld-hours">{{ loadResponse.totalHours }} h</div></td>
+              <td *ngFor="let cell of loadResponse.rows[0]?.cells; let i = index" class="ld-cell">
+                <div class="ld-num">{{ sumNeeded(i) }}</div>
+                <div class="ld-hours">{{ sumHours(i) }}h</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ld-chart">
+        <div class="ld-chart-head">
+          <div>
+            <h3>{{ 'department.workspace.load.chartTitle' | translate }}</h3>
+            <p>{{ 'department.workspace.load.chartHint' | translate }}</p>
+          </div>
+          <div class="ld-seg small">
+            <button type="button" [class.active]="loadChartMode === 'resources'" (click)="toggleLoadChartMode('resources')">{{ 'department.workspace.load.resourcesView' | translate }}</button>
+            <button type="button" [class.active]="loadChartMode === 'hours'" (click)="toggleLoadChartMode('hours')">{{ 'department.workspace.load.hoursView' | translate }}</button>
+          </div>
+        </div>
+
+        <div class="ld-legend-types">
+          <span class="ld-legend-item" *ngFor="let row of loadResponse.rows">
+            <i class="ld-dot" [style.background]="typeColor(row.resourceType)"></i>{{ row.resourceType }}
+          </span>
+          <span class="ld-legend-item"><i class="ld-line-red"></i>{{ 'department.workspace.load.capacityLegend' | translate }}</span>
+        </div>
+
+                <div class="ld-chart-area">
+          <div class="ld-chart-inner">
+          <div class="ld-y-axis">
+            <span *ngFor="let t of [loadChartScale, loadChartScale*0.75, loadChartScale*0.5, loadChartScale*0.25, 0]">{{ t | number:'1.0-0' }}</span>
+          </div>
+          <div class="ld-grid">
+            <div class="ld-gridline" *ngFor="let t of [0.25,0.5,0.75]"></div>
+          </div>
+          <div class="ld-bars">
+            <div class="ld-bar-slot" *ngFor="let g of loadChartGroups">
+              <div class="ld-bar-group">
+                <div class="ld-bar-wrap" *ngFor="let b of g.bars">
+                  <span class="ld-bar-val" [class.over]="b.over">{{ b.value }}</span>
+                  <div class="ld-bar" [style.height.%]="(b.value / loadChartScale) * 100" [style.background]="b.color"></div>
+                  <div class="ld-cap-mark" *ngIf="b.capacity > 0" [style.bottom.%]="(b.capacity / loadChartScale) * 100"></div>
+                </div>
+              </div>
+              <span class="ld-bar-label">{{ g.label }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+ </div>
+      <div class="load-legend">
+        <div class="legend-item"><span class="dot ok"></span> OK</div>
+        <div class="legend-item"><span class="dot at"></span> {{ 'department.workspace.load.atCapacity' | translate }}</div>
+        <div class="legend-item"><span class="dot over"></span> {{ 'department.workspace.load.overCapacity' | translate }}</div>
+      </div>
+    </div>
+  </section>
 </div>
