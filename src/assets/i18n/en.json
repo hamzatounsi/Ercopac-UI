@@ -3229,7 +3229,32 @@
     "updating": "Updating...",
     "welcomeBack": "Welcome back",
     "workBetterTogether": "Work better together",
-    "workspaceHasNoVisible": "Your workspace has no visible modules yet. Contact your administrator."
+    "workspaceHasNoVisible": "Your workspace has no visible modules yet. Contact your administrator.",
+    "twoFactor": {
+      "title": "Check your e-mail",
+      "sentTo": "We sent a 6-digit code to {{email}}.",
+      "codeLabel": "Verification code",
+      "expiresIn": "The code expires in {{minutes}} minutes.",
+      "verify": "Verify",
+      "verifying": "Verifying...",
+      "resend": "Send a new code",
+      "resendIn": "Send a new code ({{seconds}} s)",
+      "resending": "Sending...",
+      "codeSent": "A verification code has been sent to your e-mail address.",
+      "codeResent": "A new code has been sent. Only the latest code works.",
+      "enterCode": "Enter the 6-digit code from the e-mail.",
+      "invalidCode": "Incorrect code. Attempts left: {{remaining}}.",
+      "tooManyAttempts": "Too many incorrect codes. Please sign in again.",
+      "expired": "The code has expired. Please sign in again.",
+      "invalidChallenge": "This sign-in request is no longer valid. Please sign in again.",
+      "resendTooSoon": "Please wait {{seconds}} s before requesting a new code.",
+      "tooManyResends": "Too many codes requested. Please sign in again.",
+      "tooManyChallenges": "Too many codes requested. Please try again later.",
+      "sendFailed": "The verification code could not be sent. Please try again later.",
+      "verifyFailed": "The code could not be checked.",
+      "trustNote": "This browser will not ask for a code again for {{days}} days.",
+      "back": "Back to sign in"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -4091,7 +4116,9 @@
       "underReview": "Under review",
       "upsellOpportunity": "Upsell opportunity",
       "vatNumber": "VAT Number",
-      "vipPriority": "VIP / Priority"
+      "vipPriority": "VIP / Priority",
+      "twoFactorMethod": "Method",
+      "twoFactorEmailMandatory": "Email code – mandatory"
     },
     "organisations": {
       "acrossAllOrgs": "across all orgs",

@@ -4,6 +4,7 @@ import { debounceTime, distinctUntilChanged, finalize, forkJoin, Subject, takeUn
 import { AuthService } from 'src/app/core/auth/auth.service';
 import {
   OrganisationDepartment,
+  OrganisationOption,
   OrganisationRole,
   OrganisationRoleSummary,
   OrganisationResourceType,
@@ -20,6 +21,7 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
   departments: OrganisationDepartment[] = [];
   resourceTypes: OrganisationResourceType[] = [];
   roles: OrganisationRoleSummary[] = [];
+  organisations: OrganisationOption[] = [];
   loading = true;
   loadingUsers = false;
   saving = false;
@@ -37,6 +39,7 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
   sort = 'fullName';
   direction: 'asc' | 'desc' = 'asc';
   readonly currentUserId: number | null;
+  readonly currentOrganisationId: number | null;
   private readonly destroy$ = new Subject<void>();
 
   readonly searchControl = new FormControl('', { nonNullable: true });
@@ -54,7 +57,8 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
     resourceTypeId: this.fb.control<number | null>(null),
     employeeCode: this.fb.nonNullable.control('', Validators.maxLength(40)),
     jobTitle: this.fb.nonNullable.control('', Validators.maxLength(80)),
-    active: this.fb.nonNullable.control(true)
+    active: this.fb.nonNullable.control(true),
+    organisationId: this.fb.control<number | null>(null, Validators.required)
   });
 
   constructor(
@@ -63,7 +67,7 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
     private readonly toast: AdminToastService,
     authService: AuthService,
     private readonly i18n: I18nService
-  ) { this.currentUserId = authService.getCurrentUserId(); }
+  ) { this.currentUserId = authService.getCurrentUserId(); this.currentOrganisationId = authService.getOrganisationId(); }
  requestDelete(user: OrganisationUser): void { 
     this.pendingDeleteUser = user; 
   }
@@ -108,9 +112,9 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
 
   loadMetadata(): void {
     this.loading = true; this.errorMessage = '';
-    forkJoin({ departments: this.service.getDepartments(), resourceTypes: this.service.getResourceTypes(), roles: this.service.getRoles() })
+    forkJoin({ departments: this.service.getDepartments(), resourceTypes: this.service.getResourceTypes(), roles: this.service.getRoles(), organisations: this.service.getOrganisations() })
       .pipe(finalize(() => this.loading = false)).subscribe({
-        next: result => { this.departments = result.departments; this.resourceTypes = result.resourceTypes; this.roles = result.roles; this.loadUsers(); },
+        next: result => { this.departments = result.departments; this.resourceTypes = result.resourceTypes; this.roles = result.roles; this.organisations = result.organisations; this.loadUsers(); },
         error: error => this.errorMessage = this.i18n.error(error, 'orgAdmin.users.loadUserAdministrationData')
       });
   }
@@ -133,7 +137,7 @@ export class OrgAdminUsersComponent implements OnInit, OnDestroy {
 
   openCreate(): void {
     this.editingUser = null; this.formError = ''; this.drawerOpen = true;
-    this.userForm.reset({ fullName: '', email: '', password: '', roles: ['EMPLOYEE'], departmentId: null, resourceTypeId: null, employeeCode: '', jobTitle: '', active: true });
+    this.userForm.reset({ fullName: '', email: '', password: '', roles: ['EMPLOYEE'], departmentId: null, resourceTypeId: null, employeeCode: '', jobTitle: '', active: true, organisationId: this.currentOrganisationId });
     this.updateResourceProfileValidators();
     this.userForm.controls.password.setValidators([Validators.required, Validators.minLength(8), Validators.maxLength(128)]);
     this.userForm.controls.password.updateValueAndValidity();
@@ -160,7 +164,8 @@ openEdit(user: OrganisationUser): void {
     resourceTypeId: user.resourceTypeId, 
     employeeCode: user.employeeCode || '', 
     jobTitle: user.jobTitle || '', 
-    active: user.active 
+    active: user.active,
+    organisationId: user.organisationId ?? this.currentOrganisationId
   });
   
   this.updateResourceProfileValidators();
@@ -184,7 +189,8 @@ saveUser(): void {
     resourceTypeId: value.resourceTypeId, 
     employeeCode: value.employeeCode.trim() || null,
     jobTitle: value.jobTitle.trim() || null, 
-    active: value.active
+    active: value.active,
+    organisationId: value.organisationId
   };
   
   // ✅ Ajouter le mot de passe uniquement s'il est renseigné

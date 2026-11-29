@@ -3229,7 +3229,32 @@
     "updating": "Mise à jour...",
     "welcomeBack": "Bon retour",
     "workBetterTogether": "Mieux travailler ensemble",
-    "workspaceHasNoVisible": "Votre espace de travail n'a pas encore de module visible. Contactez votre administrateur."
+    "workspaceHasNoVisible": "Votre espace de travail n'a pas encore de module visible. Contactez votre administrateur.",
+    "twoFactor": {
+      "title": "Vérifiez vos e-mails",
+      "sentTo": "Nous avons envoyé un code à 6 chiffres à {{email}}.",
+      "codeLabel": "Code de vérification",
+      "expiresIn": "Le code expire dans {{minutes}} minutes.",
+      "verify": "Vérifier",
+      "verifying": "Vérification...",
+      "resend": "Envoyer un nouveau code",
+      "resendIn": "Envoyer un nouveau code ({{seconds}} s)",
+      "resending": "Envoi...",
+      "codeSent": "Un code de vérification a été envoyé à votre adresse e-mail.",
+      "codeResent": "Un nouveau code a été envoyé. Seul le dernier code est valable.",
+      "enterCode": "Saisissez le code à 6 chiffres reçu par e-mail.",
+      "invalidCode": "Code incorrect. Tentatives restantes : {{remaining}}.",
+      "tooManyAttempts": "Trop de codes incorrects. Veuillez vous reconnecter.",
+      "expired": "Le code a expiré. Veuillez vous reconnecter.",
+      "invalidChallenge": "Cette demande de connexion n'est plus valide. Veuillez vous reconnecter.",
+      "resendTooSoon": "Veuillez patienter {{seconds}} s avant de demander un nouveau code.",
+      "tooManyResends": "Trop de codes demandés. Veuillez vous reconnecter.",
+      "tooManyChallenges": "Trop de codes demandés. Veuillez réessayer plus tard.",
+      "sendFailed": "Le code de vérification n'a pas pu être envoyé. Veuillez réessayer plus tard.",
+      "verifyFailed": "Le code n'a pas pu être vérifié.",
+      "trustNote": "Ce navigateur ne vous demandera plus de code pendant {{days}} jours.",
+      "back": "Retour à la connexion"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -4091,7 +4116,9 @@
       "underReview": "En cours d’examen",
       "upsellOpportunity": "Opportunité de montée en gamme",
       "vatNumber": "Numéro de TVA",
-      "vipPriority": "VIP / prioritaire"
+      "vipPriority": "VIP / prioritaire",
+      "twoFactorMethod": "Méthode",
+      "twoFactorEmailMandatory": "Code par e-mail – obligatoire"
     },
     "organisations": {
       "acrossAllOrgs": "toutes organisations confondues",

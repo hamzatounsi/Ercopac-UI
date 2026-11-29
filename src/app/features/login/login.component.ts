@@ -1,11 +1,22 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthService } from 'src/app/core/auth/auth.service';
+import { AuthService, LoginResponse } from 'src/app/core/auth/auth.service';
 import { PreferencesService } from 'src/app/core/services/preferences.service';
 import { APPLICATION_ICONS } from 'src/app/core/config/application-icons';
 import { I18nService } from 'src/app/core/i18n/i18n.service';
 
 type LoginMessageType = 'error' | 'success' | 'info';
+
+/** Same value as auth.two-factor.trusted-device-days on the backend (only used in the hint text). */
+const TRUSTED_DEVICE_DAYS = 30;
+
+/** Errors after which the challenge is closed and the user must sign in again (backend TwoFactorException). */
+const RESTART_ERRORS: Record<string, string> = {
+  TWO_FACTOR_TOO_MANY_ATTEMPTS: 'login.twoFactor.tooManyAttempts',
+  TWO_FACTOR_CHALLENGE_EXPIRED: 'login.twoFactor.expired',
+  TWO_FACTOR_INVALID_CHALLENGE: 'login.twoFactor.invalidChallenge',
+  TWO_FACTOR_TOO_MANY_RESENDS: 'login.twoFactor.tooManyResends'
+};
 
 interface LandingPreviewApp {
   key: string;
@@ -22,8 +33,9 @@ interface LandingPreviewApp {
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss']
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   @ViewChild('usernameInput') usernameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('codeInput') codeInput?: ElementRef<HTMLInputElement>;
 
   username = '';
   password = '';
@@ -47,6 +59,18 @@ export class LoginComponent {
   forgotSubmitting = false;
   resetSubmitting = false;
   approvalChecking = false;
+
+  // E-mail code step. The challenge id stays in memory only: a reload starts the sign-in again.
+  twoFactorMode = false;
+  challengeId = '';
+  maskedEmail = '';
+  code = '';
+  codeMinutes = 10;
+  resendSeconds = 0;
+  verifying = false;
+  resending = false;
+  readonly trustedDeviceDays = TRUSTED_DEVICE_DAYS;
+  private resendTimer?: ReturnType<typeof setInterval>;
 
   landingPreviewApps: LandingPreviewApp[] = [
     {
@@ -147,8 +171,13 @@ export class LoginComponent {
     this.forgotMode = false;
     this.resetMode = false;
     this.waitingApprovalMode = false;
+    this.leaveTwoFactor();
     this.password = '';
     setTimeout(() => this.usernameInput?.nativeElement.focus());
+  }
+
+  ngOnDestroy(): void {
+    this.stopResendTimer();
   }
 
   submit(): void {
@@ -188,15 +217,12 @@ export class LoginComponent {
           return;
         }
 
-        if (this.auth.getRoles().length === 0) {
-          this.setMessage(this.i18n.t('login.noRole'), 'error');
+        if (res.twoFactorRequired && res.challengeId) {
+          this.startTwoFactor(res);
           return;
         }
-        this.setMessage(this.i18n.t('login.openingWorkspace'), 'success');
-        this.preferences.loadFromServer();
-        const destination = this.auth.getHomeRoute();
-        this.setMessage(this.i18n.t('login.openingWorkspace'), 'success');
-        setTimeout(() => this.router.navigateByUrl(destination), 350);
+
+        this.completeLogin();
       },
       error: err => {
         this.loading = false;
@@ -213,6 +239,16 @@ export class LoginComponent {
           return;
         }
 
+        if (err?.error?.code === 'TWO_FACTOR_TOO_MANY_CHALLENGES') {
+          this.setMessage(this.i18n.t('login.twoFactor.tooManyChallenges'), 'error');
+          return;
+        }
+
+        if (err?.status === 503) {
+          this.setMessage(this.i18n.t('login.twoFactor.sendFailed'), 'error');
+          return;
+        }
+
         if (err?.status === 429) {
           this.setMessage(this.i18n.server(errorText, 'login.tooManyAttempts'), 'error');
           return;
@@ -221,6 +257,65 @@ export class LoginComponent {
         this.setMessage(this.i18n.t('login.invalidCredentials'), 'error');
       }
     });
+  }
+
+  submitCode(): void {
+    if (this.verifying) {
+      return;
+    }
+
+    const code = this.codeDigits;
+    if (code.length !== 6) {
+      this.setMessage(this.i18n.t('login.twoFactor.enterCode'), 'error');
+      return;
+    }
+
+    this.verifying = true;
+    this.setMessage('', 'info');
+    this.auth.verifyTwoFactor(this.challengeId, code).subscribe({
+      next: () => {
+        this.verifying = false;
+        this.leaveTwoFactor();
+        this.completeLogin();
+      },
+      error: err => {
+        this.verifying = false;
+        this.handleTwoFactorError(err);
+      }
+    });
+  }
+
+  resendCode(): void {
+    if (this.resending || this.resendSeconds > 0) {
+      return;
+    }
+
+    this.resending = true;
+    this.auth.resendTwoFactorCode(this.challengeId).subscribe({
+      next: res => {
+        this.resending = false;
+        this.code = '';
+        this.codeMinutes = this.minutes(res.codeExpiresInSeconds);
+        this.startResendCountdown(res.resendAvailableInSeconds);
+        this.setMessage(this.i18n.t('login.twoFactor.codeResent'), 'success');
+        this.focusCode();
+      },
+      error: err => {
+        this.resending = false;
+        this.handleTwoFactorError(err);
+      }
+    });
+  }
+
+  backFromTwoFactor(): void {
+    this.leaveTwoFactor();
+    this.setMessage('', 'info');
+    setTimeout(() => this.usernameInput?.nativeElement.focus());
+  }
+
+  /** Digits only, so a pasted "123 456" still works. */
+  get codeDigits(): string {
+    return (this.code || '').replace(/\D/g, '').slice(0, 6);
   }
 
   togglePasswordVisibility(): void {
@@ -332,6 +427,116 @@ export class LoginComponent {
 
   get passwordInvalid(): boolean {
     return this.submitted && !this.password;
+  }
+
+  private completeLogin(): void {
+    if (this.auth.getRoles().length === 0) {
+      this.setMessage(this.i18n.t('login.noRole'), 'error');
+      return;
+    }
+    this.preferences.loadFromServer();
+    const destination = this.auth.getHomeRoute();
+    this.setMessage(this.i18n.t('login.openingWorkspace'), 'success');
+    setTimeout(() => this.router.navigateByUrl(destination), 350);
+  }
+
+  private startTwoFactor(res: LoginResponse): void {
+    this.twoFactorMode = true;
+    this.challengeId = res.challengeId || '';
+    this.maskedEmail = res.maskedEmail || '';
+    this.code = '';
+    // The password is not needed any more
+    this.password = '';
+    this.submitted = false;
+    this.codeMinutes = this.minutes(res.codeExpiresInSeconds);
+    this.startResendCountdown(res.resendAvailableInSeconds);
+    this.setMessage(this.i18n.t('login.twoFactor.codeSent'), 'info');
+    this.focusCode();
+  }
+
+  private handleTwoFactorError(err: any): void {
+    const code: string = err?.error?.code || '';
+
+    if (code === 'TWO_FACTOR_INVALID_CODE') {
+      this.code = '';
+      this.setMessage(this.i18n.t('login.twoFactor.invalidCode', { remaining: err.error.attemptsRemaining ?? 0 }), 'error');
+      this.focusCode();
+      return;
+    }
+
+    if (code === 'TWO_FACTOR_RESEND_TOO_SOON') {
+      const seconds = Number(err.error.retryAfterSeconds) || 60;
+      this.startResendCountdown(seconds);
+      this.setMessage(this.i18n.t('login.twoFactor.resendTooSoon', { seconds }), 'error');
+      return;
+    }
+
+    if (RESTART_ERRORS[code]) {
+      this.restartSignIn(RESTART_ERRORS[code]);
+      return;
+    }
+
+    // Too many failed logins (wrong codes count too): the account is temporarily locked
+    if (err?.status === 429) {
+      this.restartSignIn('login.tooManyAttempts');
+      return;
+    }
+
+    if (err?.status === 503) {
+      this.setMessage(this.i18n.t('login.twoFactor.sendFailed'), 'error');
+      return;
+    }
+
+    // Account deactivated or organisation suspended while the code was pending
+    if (err?.status === 403) {
+      this.restartSignIn('login.invalidCredentials');
+      return;
+    }
+
+    this.setMessage(this.i18n.error(err, 'login.twoFactor.verifyFailed'), 'error');
+  }
+
+  private restartSignIn(messageKey: string): void {
+    this.leaveTwoFactor();
+    this.setMessage(this.i18n.t(messageKey), 'error');
+  }
+
+  private leaveTwoFactor(): void {
+    this.twoFactorMode = false;
+    this.challengeId = '';
+    this.maskedEmail = '';
+    this.code = '';
+    this.stopResendTimer();
+  }
+
+  private startResendCountdown(seconds: number | null | undefined): void {
+    this.stopResendTimer();
+    this.resendSeconds = Math.max(0, Math.ceil(Number(seconds) || 0));
+    if (this.resendSeconds === 0) {
+      return;
+    }
+    this.resendTimer = setInterval(() => {
+      this.resendSeconds = Math.max(0, this.resendSeconds - 1);
+      if (this.resendSeconds === 0) {
+        this.stopResendTimer();
+      }
+    }, 1000);
+  }
+
+  private stopResendTimer(): void {
+    if (this.resendTimer) {
+      clearInterval(this.resendTimer);
+      this.resendTimer = undefined;
+    }
+    this.resendSeconds = 0;
+  }
+
+  private minutes(seconds: number | null | undefined): number {
+    return Math.max(1, Math.ceil((Number(seconds) || 600) / 60));
+  }
+
+  private focusCode(): void {
+    setTimeout(() => this.codeInput?.nativeElement.focus());
   }
 
   private setMessage(message: string, type: LoginMessageType): void {

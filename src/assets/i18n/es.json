@@ -3229,7 +3229,32 @@
     "updating": "Actualizando...",
     "welcomeBack": "Bienvenido de nuevo",
     "workBetterTogether": "Trabajar mejor juntos",
-    "workspaceHasNoVisible": "Su espacio de trabajo aún no tiene módulos visibles. Póngase en contacto con su administrador."
+    "workspaceHasNoVisible": "Su espacio de trabajo aún no tiene módulos visibles. Póngase en contacto con su administrador.",
+    "twoFactor": {
+      "title": "Revisa tu correo electrónico",
+      "sentTo": "Hemos enviado un código de 6 dígitos a {{email}}.",
+      "codeLabel": "Código de verificación",
+      "expiresIn": "El código caduca en {{minutes}} minutos.",
+      "verify": "Verificar",
+      "verifying": "Verificando...",
+      "resend": "Enviar un código nuevo",
+      "resendIn": "Enviar un código nuevo ({{seconds}} s)",
+      "resending": "Enviando...",
+      "codeSent": "Se ha enviado un código de verificación a tu dirección de correo electrónico.",
+      "codeResent": "Se ha enviado un código nuevo. Solo es válido el último código.",
+      "enterCode": "Introduce el código de 6 dígitos del correo electrónico.",
+      "invalidCode": "Código incorrecto. Intentos restantes: {{remaining}}.",
+      "tooManyAttempts": "Demasiados códigos incorrectos. Vuelve a iniciar sesión.",
+      "expired": "El código ha caducado. Vuelve a iniciar sesión.",
+      "invalidChallenge": "Esta solicitud de inicio de sesión ya no es válida. Vuelve a iniciar sesión.",
+      "resendTooSoon": "Espera {{seconds}} s antes de solicitar un código nuevo.",
+      "tooManyResends": "Demasiados códigos solicitados. Vuelve a iniciar sesión.",
+      "tooManyChallenges": "Demasiados códigos solicitados. Inténtalo de nuevo más tarde.",
+      "sendFailed": "No se ha podido enviar el código de verificación. Inténtalo de nuevo más tarde.",
+      "verifyFailed": "No se ha podido comprobar el código.",
+      "trustNote": "Este navegador no volverá a pedir un código durante {{days}} días.",
+      "back": "Volver al inicio de sesión"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "Buscar por nombre, correo o código de empleado",
       "searchUsers": "Buscar usuarios",
       "selectDepartment": "Seleccione un departamento",
+      "selectOrganisation": "Seleccione una organización",
+      "organisationRequired": "Seleccione una organización.",
       "selectLeastOneRole": "Seleccione al menos un rol.",
       "selectResourceType": "Seleccione un tipo de recurso",
       "shareTemporaryPasswordThrough": "Comparta la contraseña temporal por un canal seguro.",
@@ -4089,7 +4116,9 @@
       "underReview": "En revisión",
       "upsellOpportunity": "Oportunidad de venta adicional",
       "vatNumber": "Número de IVA",
-      "vipPriority": "VIP / Prioridad"
+      "vipPriority": "VIP / Prioridad",
+      "twoFactorMethod": "Método",
+      "twoFactorEmailMandatory": "Código por correo electrónico – obligatorio"
     },
     "organisations": {
       "acrossAllOrgs": "en todas las organizaciones",

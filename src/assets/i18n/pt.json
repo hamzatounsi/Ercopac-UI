@@ -3229,7 +3229,32 @@
     "updating": "Atualizando...",
     "welcomeBack": "Bem-vindo de volta",
     "workBetterTogether": "Trabalhem melhor juntos",
-    "workspaceHasNoVisible": "Seu espaço de trabalho ainda não tem módulos visíveis. Fale com o administrador."
+    "workspaceHasNoVisible": "Seu espaço de trabalho ainda não tem módulos visíveis. Fale com o administrador.",
+    "twoFactor": {
+      "title": "Verifique o seu e-mail",
+      "sentTo": "Enviámos um código de 6 dígitos para {{email}}.",
+      "codeLabel": "Código de verificação",
+      "expiresIn": "O código expira dentro de {{minutes}} minutos.",
+      "verify": "Verificar",
+      "verifying": "A verificar...",
+      "resend": "Enviar um novo código",
+      "resendIn": "Enviar um novo código ({{seconds}} s)",
+      "resending": "A enviar...",
+      "codeSent": "Foi enviado um código de verificação para o seu endereço de e-mail.",
+      "codeResent": "Foi enviado um novo código. Apenas o código mais recente é válido.",
+      "enterCode": "Introduza o código de 6 dígitos recebido por e-mail.",
+      "invalidCode": "Código incorreto. Tentativas restantes: {{remaining}}.",
+      "tooManyAttempts": "Demasiados códigos incorretos. Inicie sessão novamente.",
+      "expired": "O código expirou. Inicie sessão novamente.",
+      "invalidChallenge": "Este pedido de início de sessão já não é válido. Inicie sessão novamente.",
+      "resendTooSoon": "Aguarde {{seconds}} s antes de pedir um novo código.",
+      "tooManyResends": "Foram pedidos demasiados códigos. Inicie sessão novamente.",
+      "tooManyChallenges": "Foram pedidos demasiados códigos. Tente novamente mais tarde.",
+      "sendFailed": "Não foi possível enviar o código de verificação. Tente novamente mais tarde.",
+      "verifyFailed": "Não foi possível verificar o código.",
+      "trustNote": "Este navegador não voltará a pedir um código durante {{days}} dias.",
+      "back": "Voltar ao início de sessão"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "Pesquisar por nome, e-mail ou matrícula",
       "searchUsers": "Pesquisar usuários",
       "selectDepartment": "Selecione o departamento",
+      "selectOrganisation": "Selecione uma organização",
+      "organisationRequired": "Selecione uma organização.",
       "selectLeastOneRole": "Selecione pelo menos uma função.",
       "selectResourceType": "Selecione o tipo de recurso",
       "shareTemporaryPasswordThrough": "Compartilhe a senha temporária por um canal seguro.",
@@ -4089,7 +4116,9 @@
       "underReview": "Em análise",
       "upsellOpportunity": "Oportunidade de upsell",
       "vatNumber": "Número de IVA",
-      "vipPriority": "VIP / Prioridade"
+      "vipPriority": "VIP / Prioridade",
+      "twoFactorMethod": "Método",
+      "twoFactorEmailMandatory": "Código por e-mail – obrigatório"
     },
     "organisations": {
       "acrossAllOrgs": "em todas as organizações",

@@ -23,6 +23,7 @@ export class AuthInterceptor implements HttpInterceptor {
     // NEVER attach token to auth endpoints
     if (
       req.url.includes('/api/auth/login') ||
+      req.url.includes('/api/auth/2fa/') ||
       req.url.includes('/api/auth/register') ||
       req.url.includes('/api/auth/refresh') ||
       req.url.includes('/api/auth/password-reset/request') ||

@@ -118,6 +118,12 @@
 .forgot-link { min-height: 34px; border: 0; background: transparent; color: var(--pm-primary); cursor: pointer; font-size: 13px; font-weight: 800; text-align: center; }
 .forgot-link:hover { text-decoration: underline; }
 
+/* E-mail code step */
+.two-factor-intro { margin: 0; color: var(--pm-text); font-size: 14px; }
+.form-group input.code-input { height: 52px; font-family: 'Courier New', monospace; font-size: 26px; font-weight: 800; letter-spacing: 10px; text-align: center; }
+.field-hint { color: var(--pm-text-muted); font-size: 12px; }
+.trust-note { margin: 0; text-align: center; }
+
 @media (max-width:1050px) { .landing-nav { grid-template-columns:minmax(170px,1fr) auto minmax(170px,1fr); gap:16px; padding-inline:24px; } .landing-links { gap:20px; } .orbit-four,.orbit-five { display:none; } }
 @media (max-width:760px) { .landing-nav { min-height:auto; grid-template-columns:1fr auto; padding:14px 20px; } .landing-links { grid-column:1/-1; grid-row:2; justify-content:flex-start; gap:24px; padding:4px 0 2px; overflow-x:auto; } .landing-content { padding-bottom:88px; } .launcher-stage { padding-top:72px; } .applications-heading { margin-bottom:36px; } }
 @media (max-width:520px) { .landing-nav { padding-inline:16px; } .landing-logo img { width:34px; height:34px; } .landing-logo span { font-size:18px; } .landing-register { display:none; } .landing-actions { gap:8px; } .landing-login { padding-inline:16px; } .landing-links { gap:21px; } .landing-links a { font-size:12px; } .landing-content { padding:44px 17px 86px; } .landing-content h1 { font-size:clamp(42px,13.6vw,58px); letter-spacing:-2px; } .landing-all { display:block; width:fit-content; margin:0 auto 3px; } .landing-subtitle { font-size:15px; } .landing-cta { width:100%; flex-direction:column; } .landing-primary,.landing-secondary { width:min(300px,100%); } .applications-heading { padding-inline:10px; } .login-overlay { padding:72px 14px 20px; } .login-card { padding:20px; } }

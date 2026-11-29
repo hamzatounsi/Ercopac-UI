@@ -3229,7 +3229,32 @@
     "updating": "Wird aktualisiert...",
     "welcomeBack": "Willkommen zurück",
     "workBetterTogether": "Besser zusammenarbeiten",
-    "workspaceHasNoVisible": "Ihr Arbeitsbereich hat noch keine sichtbaren Module. Wenden Sie sich an Ihren Administrator."
+    "workspaceHasNoVisible": "Ihr Arbeitsbereich hat noch keine sichtbaren Module. Wenden Sie sich an Ihren Administrator.",
+    "twoFactor": {
+      "title": "Prüfen Sie Ihre E-Mails",
+      "sentTo": "Wir haben einen 6-stelligen Code an {{email}} gesendet.",
+      "codeLabel": "Bestätigungscode",
+      "expiresIn": "Der Code läuft in {{minutes}} Minuten ab.",
+      "verify": "Bestätigen",
+      "verifying": "Wird geprüft...",
+      "resend": "Neuen Code senden",
+      "resendIn": "Neuen Code senden ({{seconds}} s)",
+      "resending": "Wird gesendet...",
+      "codeSent": "Ein Bestätigungscode wurde an Ihre E-Mail-Adresse gesendet.",
+      "codeResent": "Ein neuer Code wurde gesendet. Nur der neueste Code ist gültig.",
+      "enterCode": "Geben Sie den 6-stelligen Code aus der E-Mail ein.",
+      "invalidCode": "Falscher Code. Verbleibende Versuche: {{remaining}}.",
+      "tooManyAttempts": "Zu viele falsche Codes. Bitte melden Sie sich erneut an.",
+      "expired": "Der Code ist abgelaufen. Bitte melden Sie sich erneut an.",
+      "invalidChallenge": "Diese Anmeldeanfrage ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+      "resendTooSoon": "Bitte warten Sie {{seconds}} s, bevor Sie einen neuen Code anfordern.",
+      "tooManyResends": "Zu viele Codes angefordert. Bitte melden Sie sich erneut an.",
+      "tooManyChallenges": "Zu viele Codes angefordert. Bitte versuchen Sie es später erneut.",
+      "sendFailed": "Der Bestätigungscode konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.",
+      "verifyFailed": "Der Code konnte nicht geprüft werden.",
+      "trustNote": "Dieser Browser fragt {{days}} Tage lang nicht mehr nach einem Code.",
+      "back": "Zurück zur Anmeldung"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "Nach Name, E-Mail oder Personalnummer suchen",
       "searchUsers": "Benutzer suchen",
       "selectDepartment": "Abteilung auswählen",
+      "selectOrganisation": "Organisation auswählen",
+      "organisationRequired": "Wählen Sie eine Organisation aus.",
       "selectLeastOneRole": "Wählen Sie mindestens eine Rolle aus.",
       "selectResourceType": "Ressourcentyp auswählen",
       "shareTemporaryPasswordThrough": "Teilen Sie das temporäre Passwort über einen sicheren Kanal.",
@@ -4089,7 +4116,9 @@
       "underReview": "In Prüfung",
       "upsellOpportunity": "Upselling-Chance",
       "vatNumber": "USt-IdNr.",
-      "vipPriority": "VIP / Priorität"
+      "vipPriority": "VIP / Priorität",
+      "twoFactorMethod": "Methode",
+      "twoFactorEmailMandatory": "E-Mail-Code – verpflichtend"
     },
     "organisations": {
       "acrossAllOrgs": "über alle Organisationen",

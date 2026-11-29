@@ -3229,7 +3229,32 @@
     "updating": "Güncelleniyor...",
     "welcomeBack": "Tekrar hoş geldiniz",
     "workBetterTogether": "Birlikte daha iyi çalışın",
-    "workspaceHasNoVisible": "Çalışma alanınızda henüz görünür modül yok. Yöneticinize başvurun."
+    "workspaceHasNoVisible": "Çalışma alanınızda henüz görünür modül yok. Yöneticinize başvurun.",
+    "twoFactor": {
+      "title": "E-postanızı kontrol edin",
+      "sentTo": "{{email}} adresine 6 haneli bir kod gönderdik.",
+      "codeLabel": "Doğrulama kodu",
+      "expiresIn": "Kodun süresi {{minutes}} dakika içinde dolar.",
+      "verify": "Doğrula",
+      "verifying": "Doğrulanıyor...",
+      "resend": "Yeni kod gönder",
+      "resendIn": "Yeni kod gönder ({{seconds}} sn)",
+      "resending": "Gönderiliyor...",
+      "codeSent": "E-posta adresinize bir doğrulama kodu gönderildi.",
+      "codeResent": "Yeni bir kod gönderildi. Yalnızca en son kod geçerlidir.",
+      "enterCode": "E-postadaki 6 haneli kodu girin.",
+      "invalidCode": "Kod yanlış. Kalan deneme: {{remaining}}.",
+      "tooManyAttempts": "Çok fazla yanlış kod girildi. Lütfen yeniden oturum açın.",
+      "expired": "Kodun süresi doldu. Lütfen yeniden oturum açın.",
+      "invalidChallenge": "Bu oturum açma isteği artık geçerli değil. Lütfen yeniden oturum açın.",
+      "resendTooSoon": "Yeni kod istemeden önce lütfen {{seconds}} sn bekleyin.",
+      "tooManyResends": "Çok fazla kod istendi. Lütfen yeniden oturum açın.",
+      "tooManyChallenges": "Çok fazla kod istendi. Lütfen daha sonra tekrar deneyin.",
+      "sendFailed": "Doğrulama kodu gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+      "verifyFailed": "Kod doğrulanamadı.",
+      "trustNote": "Bu tarayıcı {{days}} gün boyunca tekrar kod istemeyecek.",
+      "back": "Oturum açmaya dön"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "Ad, e-posta veya personel koduyla ara",
       "searchUsers": "Kullanıcı ara",
       "selectDepartment": "Departman seçin",
+      "selectOrganisation": "Bir kuruluş seçin",
+      "organisationRequired": "Bir kuruluş seçin.",
       "selectLeastOneRole": "En az bir rol seçin.",
       "selectResourceType": "Kaynak türü seçin",
       "shareTemporaryPasswordThrough": "Geçici parolayı güvenli bir kanal üzerinden paylaşın.",
@@ -4089,7 +4116,9 @@
       "underReview": "İnceleniyor",
       "upsellOpportunity": "Ek satış fırsatı",
       "vatNumber": "KDV numarası",
-      "vipPriority": "VIP / Öncelikli"
+      "vipPriority": "VIP / Öncelikli",
+      "twoFactorMethod": "Yöntem",
+      "twoFactorEmailMandatory": "E-posta kodu – zorunlu"
     },
     "organisations": {
       "acrossAllOrgs": "tüm kuruluşlarda",
