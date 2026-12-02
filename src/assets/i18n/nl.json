@@ -3229,7 +3229,32 @@
     "updating": "Bijwerken...",
     "welcomeBack": "Welkom terug",
     "workBetterTogether": "Beter samenwerken",
-    "workspaceHasNoVisible": "Uw werkruimte heeft nog geen zichtbare modules. Neem contact op met uw beheerder."
+    "workspaceHasNoVisible": "Uw werkruimte heeft nog geen zichtbare modules. Neem contact op met uw beheerder.",
+    "twoFactor": {
+      "title": "Controleer uw e-mail",
+      "sentTo": "We hebben een code van 6 cijfers gestuurd naar {{email}}.",
+      "codeLabel": "Verificatiecode",
+      "expiresIn": "De code verloopt over {{minutes}} minuten.",
+      "verify": "Verifiëren",
+      "verifying": "Bezig met verifiëren...",
+      "resend": "Nieuwe code sturen",
+      "resendIn": "Nieuwe code sturen ({{seconds}} s)",
+      "resending": "Bezig met verzenden...",
+      "codeSent": "Er is een verificatiecode naar uw e-mailadres gestuurd.",
+      "codeResent": "Er is een nieuwe code gestuurd. Alleen de nieuwste code werkt.",
+      "enterCode": "Voer de code van 6 cijfers uit de e-mail in.",
+      "invalidCode": "Onjuiste code. Resterende pogingen: {{remaining}}.",
+      "tooManyAttempts": "Te veel onjuiste codes. Meld u opnieuw aan.",
+      "expired": "De code is verlopen. Meld u opnieuw aan.",
+      "invalidChallenge": "Dit aanmeldverzoek is niet meer geldig. Meld u opnieuw aan.",
+      "resendTooSoon": "Wacht {{seconds}} s voordat u een nieuwe code aanvraagt.",
+      "tooManyResends": "Te veel codes aangevraagd. Meld u opnieuw aan.",
+      "tooManyChallenges": "Te veel codes aangevraagd. Probeer het later opnieuw.",
+      "sendFailed": "De verificatiecode kon niet worden verzonden. Probeer het later opnieuw.",
+      "verifyFailed": "De code kon niet worden gecontroleerd.",
+      "trustNote": "Deze browser vraagt {{days}} dagen lang niet meer om een code.",
+      "back": "Terug naar aanmelden"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "Zoeken op naam, e-mail of personeelsnummer",
       "searchUsers": "Gebruikers zoeken",
       "selectDepartment": "Selecteer afdeling",
+      "selectOrganisation": "Selecteer een organisatie",
+      "organisationRequired": "Selecteer een organisatie.",
       "selectLeastOneRole": "Selecteer ten minste één rol.",
       "selectResourceType": "Selecteer resourcetype",
       "shareTemporaryPasswordThrough": "Deel het tijdelijke wachtwoord via een beveiligd kanaal.",
@@ -4089,7 +4116,9 @@
       "underReview": "In beoordeling",
       "upsellOpportunity": "Upsellkans",
       "vatNumber": "Btw-nummer",
-      "vipPriority": "VIP / prioriteit"
+      "vipPriority": "VIP / prioriteit",
+      "twoFactorMethod": "Methode",
+      "twoFactorEmailMandatory": "E-mailcode – verplicht"
     },
     "organisations": {
       "acrossAllOrgs": "over alle organisaties",

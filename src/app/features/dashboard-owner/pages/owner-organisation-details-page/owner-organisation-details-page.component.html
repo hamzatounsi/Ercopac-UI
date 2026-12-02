@@ -278,25 +278,11 @@
         <section class="section-card">
             <h2>{{ 'owner.organisationDetails.twoFactorAuthentication' | translate }}</h2>
 
+            <!-- Platform rule, not an organisation setting: every user confirms new browsers with an e-mail code -->
             <div class="form-grid">
             <label>
-                <span>{{ 'owner.organisationDetails.force2faAdmins' | translate }}</span>
-                <input value="Enabled" readonly />
-            </label>
-
-            <label>
-                <span>{{ 'owner.organisationDetails.force2faSpecialists' | translate }}</span>
-                <input value="Enabled" readonly />
-            </label>
-
-            <label>
-                <span>{{ 'owner.organisationDetails.force2faOperators' | translate }}</span>
-                <input value="Optional" readonly />
-            </label>
-
-            <label>
-                <span>{{ 'owner.organisationDetails.default2faMethod' | translate }}</span>
-                <input value="Authenticator App" readonly />
+                <span>{{ 'owner.organisationDetails.twoFactorMethod' | translate }}</span>
+                <input [value]="'owner.organisationDetails.twoFactorEmailMandatory' | translate" readonly />
             </label>
             </div>
         </section>

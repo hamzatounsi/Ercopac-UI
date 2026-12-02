@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_ADMIN_URL, API_AUTH_URL, API_BASE_URL, API_ORG_ADMIN_URL } from 'src/app/core/config/api.config';
 import {
+  OrganisationOption,
   CustomerConfig,
   OrganisationAdminOverview,
   OrganisationDepartment,
@@ -97,6 +98,7 @@ export class OrgAdminService {
       employeeCode: payload.employeeCode,
       jobTitle: payload.jobTitle,
       active: payload.active,
+      organisationId: payload.organisationId,
       role: payload.roles && payload.roles.length > 0 ? payload.roles[0] : null
     };
 
@@ -184,6 +186,10 @@ export class OrgAdminService {
 
   deleteDepartment(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/departments/${id}`);
+  }
+
+  getOrganisations(): Observable<OrganisationOption[]> {
+    return this.http.get<OrganisationOption[]>(`${this.baseUrl}/organisations`);
   }
 
   getRoles(): Observable<OrganisationRoleSummary[]> {

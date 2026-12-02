@@ -120,7 +120,7 @@
       </button>
 
       <div class="login-brand-mark"><img src="assets/branding/projectum-logo.png" alt="" /><span>{{ 'login.secureWorkspaceAccess' | translate }}</span></div>
-      <h2>{{ selectedApp === 'Register' ? ('login.requestAccess' | translate) : ('login.welcomeBack' | translate) }}</h2>
+      <h2>{{ selectedApp === 'Register' ? ('login.requestAccess' | translate) : twoFactorMode ? ('login.twoFactor.title' | translate) : ('login.welcomeBack' | translate) }}</h2>
 
       <p class="hint">
         <ng-container *ngIf="selectedApp === 'Register'; else loginHint">
@@ -172,7 +172,7 @@
       </form>
 
       <form
-        *ngIf="selectedApp !== 'Register' && !forgotMode && !resetMode"
+        *ngIf="selectedApp !== 'Register' && !forgotMode && !resetMode && !twoFactorMode"
         (ngSubmit)="submit()"
         #f="ngForm"
         class="form"
@@ -229,7 +229,60 @@
       </form>
 
       <form
-        *ngIf="selectedApp !== 'Register' && forgotMode && !resetMode"
+        *ngIf="selectedApp !== 'Register' && twoFactorMode && !resetMode"
+        (ngSubmit)="submitCode()"
+        class="form two-factor-form"
+        data-testid="two-factor-form"
+      >
+        <p class="two-factor-intro">{{ 'login.twoFactor.sentTo' | translate: { email: maskedEmail } }}</p>
+
+        <div class="form-group">
+          <label for="twoFactorCode">{{ 'login.twoFactor.codeLabel' | translate }}</label>
+          <input
+            id="twoFactorCode"
+            #codeInput
+            class="code-input"
+            type="text"
+            [(ngModel)]="code"
+            name="twoFactorCode"
+            required
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="000000"
+            dir="ltr"
+          />
+          <span class="field-hint">{{ 'login.twoFactor.expiresIn' | translate: { minutes: codeMinutes } }}</span>
+        </div>
+
+        <button class="btn" type="submit" [disabled]="verifying || codeDigits.length !== 6">
+          {{ verifying ? ('login.twoFactor.verifying' | translate) : ('login.twoFactor.verify' | translate) }}
+        </button>
+
+        <button
+          class="secondary-btn"
+          type="button"
+          data-testid="resend-code"
+          (click)="resendCode()"
+          [disabled]="resending || resendSeconds > 0"
+        >
+          <ng-container *ngIf="resendSeconds > 0; else resendLabel">
+            {{ 'login.twoFactor.resendIn' | translate: { seconds: resendSeconds } }}
+          </ng-container>
+          <ng-template #resendLabel>
+            {{ resending ? ('login.twoFactor.resending' | translate) : ('login.twoFactor.resend' | translate) }}
+          </ng-template>
+        </button>
+
+        <p class="field-hint trust-note">{{ 'login.twoFactor.trustNote' | translate: { days: trustedDeviceDays } }}</p>
+
+        <button class="forgot-link" type="button" (click)="backFromTwoFactor()">
+          {{ 'login.twoFactor.back' | translate }}
+        </button>
+      </form>
+
+      <form
+        *ngIf="selectedApp !== 'Register' && forgotMode && !resetMode && !twoFactorMode"
         (ngSubmit)="submitForgotPassword()"
         #forgotForm="ngForm"
         class="form"
