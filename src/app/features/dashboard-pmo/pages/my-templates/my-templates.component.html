@@ -1,0 +1,171 @@
+<div class="pmo-shell">
+  <app-pmo-sidebar></app-pmo-sidebar>
+
+  <main class="pmo-main">
+    <div class="templates-page">
+
+      <!-- HEADER -->
+      <header class="page-header">
+        <div>
+          <h1>2. My templates <small>Standard documents and checklists, linked to the steps of the process</small></h1>
+        </div>
+        <button class="btn btn-primary" (click)="openNewTemplateModal()">+ Add template</button>
+      </header>
+
+      <!-- FILTERS BAR -->
+      <section class="filters-bar">
+        <input type="text" [(ngModel)]="searchQuery" placeholder="🔍 Search templates..." class="search-input">
+        <div class="category-filters">
+          <button *ngFor="let cat of categories"
+                  [class.active]="selectedCategory === cat.key"
+                  (click)="selectCategory(cat.key)"
+                  class="category-btn">
+            <span *ngIf="cat.icon" class="cat-icon">{{ cat.icon }}</span>
+            {{ cat.key }}
+            <span class="count">{{ getCategoryCount(cat.key) }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- TEMPLATES GRID -->
+      <section class="templates-grid" *ngIf="!loading">
+        <div class="template-card" *ngFor="let t of filteredTemplates">
+          <div class="template-icon">
+            <span class="icon-emoji">{{ categoryIcons[t.category] || '📄' }}</span>
+          </div>
+          <div class="template-content">
+            <h3>{{ t.name }}</h3>
+            <p class="template-sub">{{ t.category }} · {{ t.version }} · {{ t.owner }}</p>
+            <p class="template-desc">{{ t.description }}</p>
+            <div class="template-badges">
+              <span class="badge-phase" *ngIf="t.phase">{{ t.phase }}</span>
+              <span class="badge-used">Used in {{ t.usedInSteps }} step{{ t.usedInSteps > 1 ? 's' : '' }}</span>
+            </div>
+          </div>
+          <div class="template-footer">
+            <span class="updated">Updated {{ t.updatedAt }}</span>
+            <div class="template-actions">
+              <button *ngIf="t.link" class="btn btn-sm btn-light" (click)="openTemplate(t)">↗ Open</button>
+              <button class="btn btn-sm btn-light" (click)="openEditTemplateModal(t)">✎ Edit</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="empty-state" *ngIf="filteredTemplates.length === 0 && !loading">
+        <p>No templates match your search.</p>
+      </div>
+
+      <!-- MODAL NEW TEMPLATE -->
+      <div class="modal-overlay" *ngIf="showNewTemplateModal" (click)="closeNewTemplateModal()">
+        <div class="modal modal-wide" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>New template</h3>
+            <button class="modal-close" (click)="closeNewTemplateModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-field">
+                <label>NAME *</label>
+                <input [(ngModel)]="newTemplate.name">
+              </div>
+              <div class="form-field">
+                <label>CATEGORY</label>
+                <select [(ngModel)]="newTemplate.category">
+                 
+                  <!-- ✅ APRÈS -->
+<option *ngFor="let cat of categoriesWithoutAll" [value]="cat.key">{{ cat.key }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>PHASE</label>
+                <select [(ngModel)]="newTemplate.phase">
+                  <option value="">— None —</option>
+                  <option *ngFor="let ph of phases" [value]="ph">{{ ph }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>OWNER</label>
+                <select [(ngModel)]="newTemplate.owner">
+                  <option *ngFor="let o of owners" [value]="o">{{ o }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>DESCRIPTION</label>
+              <textarea [(ngModel)]="newTemplate.description" rows="3"></textarea>
+            </div>
+            <div class="form-field">
+              <label>ATTACHED FILE</label>
+              <input type="file" (change)="onFileSelected($event, true)">
+              <p class="field-hint">Max 900 KB (kept in this browser). For big files use the link above.</p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-light" (click)="closeNewTemplateModal()">Cancel</button>
+            <button class="btn btn-primary" (click)="saveNewTemplate()">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL EDIT TEMPLATE -->
+      <div class="modal-overlay" *ngIf="showEditTemplateModal && editingTemplate" (click)="closeEditTemplateModal()">
+        <div class="modal modal-wide" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>Edit template</h3>
+            <button class="modal-close" (click)="closeEditTemplateModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-field">
+                <label>NAME *</label>
+                <input [(ngModel)]="editingTemplate.name">
+              </div>
+              <div class="form-field">
+                <label>CATEGORY</label>
+               <!-- ✅ APRÈS -->
+<select [(ngModel)]="editingTemplate.category">
+  <option *ngFor="let cat of categoriesWithoutAll" [value]="cat.key">{{ cat.key }}</option>
+</select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>PHASE</label>
+                <select [(ngModel)]="editingTemplate.phase">
+                  <option value="">— None —</option>
+                  <option *ngFor="let ph of phases" [value]="ph">{{ ph }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>OWNER</label>
+                <select [(ngModel)]="editingTemplate.owner">
+                  <option *ngFor="let o of owners" [value]="o">{{ o }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>DESCRIPTION</label>
+              <textarea [(ngModel)]="editingTemplate.description" rows="3"></textarea>
+            </div>
+            <div class="form-field">
+              <label>ATTACHED FILE</label>
+              <input type="file" (change)="onFileSelected($event, false)">
+              <p class="field-hint">Max 900 KB (kept in this browser). For big files use the link above.</p>
+            </div>
+          </div>
+          <div class="modal-footer footer-split">
+            <button class="btn btn-danger" (click)="deleteTemplate()">🗑 Delete</button>
+            <div class="footer-right">
+              <button class="btn btn-light" (click)="closeEditTemplateModal()">Cancel</button>
+              <button class="btn btn-primary" (click)="saveEditTemplate()">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>

@@ -1,5 +1,3 @@
-import { AppNavButtonsComponent } from 'src/app/core/navigation/app-nav-buttons.component';
-import { ProfileMenuComponent } from 'src/app/core/navigation/profile-menu.component';
 import { APP_INITIALIZER, LOCALE_ID, NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { HTTP_INTERCEPTORS, HttpClient, HttpClientModule } from '@angular/common/http';
@@ -19,6 +17,13 @@ import { DashboardDepartmentModule } from './features/dashboard-department/dashb
 import { ForbiddenComponent } from './features/forbidden/forbidden.component';
 import { ActiveLocale, LanguageService } from './core/i18n/language.service';
 
+// ⚠️ COMMENTÉ : Ces fichiers n'existent pas dans ta branche
+// import { AppNavButtonsComponent } from 'src/app/core/navigation/app-nav-buttons.component';
+// import { ProfileMenuComponent } from 'src/app/core/navigation/profile-menu.component';
+
+// ⚠️ SUPPRIMÉ : DashboardPmoComponent n'existe pas, nous utilisons le module lazy-loaded
+// import { DashboardPmoComponent } from './features/dashboard-pmo/dashboard-pmo.component';
+
 // One JSON file per language, downloaded only when that language is used.
 export function createTranslateLoader(http: HttpClient): TranslateLoader {
   return new TranslateHttpLoader(http, 'assets/i18n/', '.json');
@@ -29,7 +34,6 @@ export function initLanguage(language: LanguageService): () => Promise<void> {
   return () => language.use(language.initialLanguage());
 }
 
-
 @NgModule({
   declarations: [
     AppComponent,
@@ -37,20 +41,27 @@ export function initLanguage(language: LanguageService): () => Promise<void> {
     GmWorkspacesPageComponent,
     DashboardDmComponent,
     DashboardEmployeeComponent,
-    ForbiddenComponent,
+    ForbiddenComponent
+    // ⚠️ DashboardPmoComponent SUPPRIMÉ (utilisé via lazy-loading dans app-routing.module.ts)
   ],
   imports: [
     BrowserModule,
     HttpClientModule,
-    FormsModule,
+    FormsModule,              // ← OBLIGATOIRE pour [(ngModel)] et #form="ngForm"
     ReactiveFormsModule,
     RouterModule,
     AppRoutingModule,
     DashboardDepartmentModule,
-    AppNavButtonsComponent, ProfileMenuComponent,
+    // ⚠️ AppNavButtonsComponent et ProfileMenuComponent COMMENTÉS (fichiers manquants)
+    // AppNavButtonsComponent,
+    // ProfileMenuComponent,
     TranslateModule.forRoot({
       defaultLanguage: 'en',
-      loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] }
+      loader: {
+        provide: TranslateLoader,
+        useFactory: createTranslateLoader,
+        deps: [HttpClient]
+      }
     }),
   ],
   providers: [
