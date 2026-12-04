@@ -27,6 +27,7 @@ export class ProjectumWorkspaceHeaderComponent {
 
    readonly modules: readonly ProjectumModuleLink[] = [
     { label: 'Schedule', icon: 'timeline', path: 'schedule', exact: true },
+    { label: 'Health', icon: 'monitoring', path: 'health', exact: true } ,
     { label: 'Finance', icon: 'payments', path: 'finance', exact: true },
     { label: 'Forecast', icon: 'trending_up', path: 'forecast', exact: true },
     { label: 'Milestones', icon: 'flag', path: 'milestones', exact: true },
