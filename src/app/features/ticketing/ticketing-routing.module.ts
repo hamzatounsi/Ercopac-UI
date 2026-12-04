@@ -1,5 +1,6 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule, inject } from '@angular/core';
+import { CanActivateFn, Router, RouterModule, Routes } from '@angular/router';
+import { AuthService } from 'src/app/core/auth/auth.service';
 import { AuthGuard } from 'src/app/core/auth/auth.guard';
 import { RoleGuard } from 'src/app/core/auth/role.guard';
 
@@ -25,6 +26,17 @@ const staffOnly = { canActivate: [RoleGuard], data: { roles: TICKETING_STAFF_ROL
 const leadsOnly = { canActivate: [RoleGuard], data: { roles: TICKETING_LEAD_ROLES } };
 const clientsOnly = { canActivate: [RoleGuard], data: { roles: ['CLIENT'], excludeRoles: TICKETING_STAFF_ROLES } };
 
+// Entering the module opens the Dashboard (leads: performance, clients: their own);
+// links to /tickets from inside the module still show the ticket list
+const openDashboardFirst: CanActivateFn = () => {
+  const router = inject(Router);
+  const auth = inject(AuthService);
+  if (router.url.startsWith('/tickets')) return true;
+  if (auth.hasAnyRole(TICKETING_LEAD_ROLES)) return router.createUrlTree(['/tickets/dashboard']);
+  if (!auth.hasAnyRole(TICKETING_STAFF_ROLES) && auth.hasAnyRole(['CLIENT'])) return router.createUrlTree(['/tickets/my-dashboard']);
+  return true;
+};
+
 const routes: Routes = [
   {
     path: '',
@@ -32,7 +44,7 @@ const routes: Routes = [
     canActivate: [AuthGuard, RoleGuard],
     data: { roles: TICKETING_ROLES, excludeRoles: ['ORG_ADMIN', 'PLATFORM_OWNER'] },
     children: [
-      { path: '', component: TicketDashboardPageComponent },
+      { path: '', component: TicketDashboardPageComponent, canActivate: [openDashboardFirst] },
       { path: 'dashboard', component: PerformanceDashboardComponent, ...leadsOnly },
       { path: 'chat', component: LiveChatComponent },
       { path: 'my-dashboard', component: ClientDashboardComponent, ...clientsOnly },

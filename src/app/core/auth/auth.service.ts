@@ -51,6 +51,18 @@ export interface LoginResponse {
   resetStatus: string | null;
   resetToken: string | null;
   message: string | null;
+  /** Untrusted browser: no token yet, the user must enter the e-mailed code for challengeId. */
+  twoFactorRequired?: boolean;
+  challengeId?: string | null;
+  maskedEmail?: string | null;
+  codeExpiresInSeconds?: number | null;
+  resendAvailableInSeconds?: number | null;
+}
+
+export interface TwoFactorChallengeResponse {
+  maskedEmail: string;
+  codeExpiresInSeconds: number;
+  resendAvailableInSeconds: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -59,15 +71,29 @@ export class AuthService {
 
   constructor(private http: HttpClient) {}
 
+  /**
+   * withCredentials sends the HttpOnly projectum_device cookie (needed in dev, where the API is on
+   * another port); a trusted browser then gets its token without a code.
+   */
   login(username: string, password: string) {
-    return this.http.post<LoginResponse>(this.loginUrl, { username, password })
-      .pipe(
-        tap(res => {
-          if (res.token) {
-            localStorage.setItem('token', res.token);
-          }
-        })
-      );
+    return this.http.post<LoginResponse>(this.loginUrl, { username, password }, { withCredentials: true })
+      .pipe(tap(res => this.storeToken(res)));
+  }
+
+  /** On success the backend also sets the projectum_device cookie, so this browser is trusted. */
+  verifyTwoFactor(challengeId: string, code: string) {
+    return this.http.post<LoginResponse>(`${API_AUTH_URL}/2fa/verify`, { challengeId, code }, { withCredentials: true })
+      .pipe(tap(res => this.storeToken(res)));
+  }
+
+  resendTwoFactorCode(challengeId: string) {
+    return this.http.post<TwoFactorChallengeResponse>(`${API_AUTH_URL}/2fa/resend`, { challengeId });
+  }
+
+  private storeToken(res: LoginResponse): void {
+    if (res.token) {
+      localStorage.setItem('token', res.token);
+    }
   }
 
   logout(): void {

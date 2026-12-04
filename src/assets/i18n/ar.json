@@ -3229,7 +3229,32 @@
     "updating": "جارٍ التحديث...",
     "welcomeBack": "مرحبًا بعودتك",
     "workBetterTogether": "اعملوا معًا بشكل أفضل",
-    "workspaceHasNoVisible": "لا تحتوي مساحة عملك على وحدات ظاهرة بعد. تواصل مع المسؤول."
+    "workspaceHasNoVisible": "لا تحتوي مساحة عملك على وحدات ظاهرة بعد. تواصل مع المسؤول.",
+    "twoFactor": {
+      "title": "تحقّق من بريدك الإلكتروني",
+      "sentTo": "أرسلنا رمزًا مكوّنًا من 6 أرقام إلى {{email}}.",
+      "codeLabel": "رمز التحقق",
+      "expiresIn": "تنتهي صلاحية الرمز خلال {{minutes}} دقيقة.",
+      "verify": "تحقّق",
+      "verifying": "جارٍ التحقق...",
+      "resend": "إرسال رمز جديد",
+      "resendIn": "إرسال رمز جديد ({{seconds}} ث)",
+      "resending": "جارٍ الإرسال...",
+      "codeSent": "تم إرسال رمز التحقق إلى بريدك الإلكتروني.",
+      "codeResent": "تم إرسال رمز جديد. الرمز الأحدث فقط هو الصالح.",
+      "enterCode": "أدخل الرمز المكوّن من 6 أرقام الوارد في البريد الإلكتروني.",
+      "invalidCode": "الرمز غير صحيح. المحاولات المتبقية: {{remaining}}.",
+      "tooManyAttempts": "عدد كبير جدًا من الرموز غير الصحيحة. يرجى تسجيل الدخول مرة أخرى.",
+      "expired": "انتهت صلاحية الرمز. يرجى تسجيل الدخول مرة أخرى.",
+      "invalidChallenge": "طلب تسجيل الدخول هذا لم يعد صالحًا. يرجى تسجيل الدخول مرة أخرى.",
+      "resendTooSoon": "يرجى الانتظار {{seconds}} ث قبل طلب رمز جديد.",
+      "tooManyResends": "تم طلب عدد كبير جدًا من الرموز. يرجى تسجيل الدخول مرة أخرى.",
+      "tooManyChallenges": "تم طلب عدد كبير جدًا من الرموز. يرجى المحاولة لاحقًا.",
+      "sendFailed": "تعذّر إرسال رمز التحقق. يرجى المحاولة لاحقًا.",
+      "verifyFailed": "تعذّر التحقق من الرمز.",
+      "trustNote": "لن يطلب هذا المتصفح رمزًا مرة أخرى لمدة {{days}} يومًا.",
+      "back": "العودة إلى تسجيل الدخول"
+    }
   },
   "orgAdmin": {
     "departments": {
@@ -3724,6 +3749,8 @@
       "searchNameEmailEmployee": "ابحث بالاسم أو البريد الإلكتروني أو رمز الموظف",
       "searchUsers": "البحث عن المستخدمين",
       "selectDepartment": "اختر قسمًا",
+      "selectOrganisation": "اختر مؤسسة",
+      "organisationRequired": "اختر مؤسسة.",
       "selectLeastOneRole": "اختر دورًا واحدًا على الأقل.",
       "selectResourceType": "اختر نوع المورد",
       "shareTemporaryPasswordThrough": "شارك كلمة المرور المؤقتة عبر قناة آمنة.",
@@ -4089,7 +4116,9 @@
       "underReview": "قيد المراجعة",
       "upsellOpportunity": "فرصة بيع إضافي",
       "vatNumber": "رقم ضريبة القيمة المضافة",
-      "vipPriority": "VIP / أولوية"
+      "vipPriority": "VIP / أولوية",
+      "twoFactorMethod": "الطريقة",
+      "twoFactorEmailMandatory": "رمز عبر البريد الإلكتروني – إلزامي"
     },
     "organisations": {
       "acrossAllOrgs": "عبر جميع المؤسسات",

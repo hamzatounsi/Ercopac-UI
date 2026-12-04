@@ -102,7 +102,12 @@ export interface SaveOrganisationUser {
   employeeCode: string | null;
   jobTitle: string | null;
   active: boolean;
+  organisationId: number | null;
+}
 
+export interface OrganisationOption {
+  id: number;
+  name: string;
 }
 
 export interface OrganisationDepartment {
