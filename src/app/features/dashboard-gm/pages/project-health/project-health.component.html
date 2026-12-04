@@ -1,0 +1,152 @@
+<!-- ✅ HEADER PARTAGÉ (identique à Schedule) -->
+<app-projectum-workspace-header
+  [projectId]="projectId"
+  [projectName]="projectName"
+  [title]="'Health'"
+  [subtitle]="'Project health overview'">
+</app-projectum-workspace-header>
+
+<!-- ✅ CONTENU HEALTH -->
+<div class="ph-page">
+  <header class="ph-header">
+    <div>
+      <h1>Project health <small>{{ projectName }}</small></h1>
+    </div>
+    <span class="as-of">Status as of {{ statusAsOf }}</span>
+  </header>
+  <!-- 3 CARTES -->
+  <section class="cards">
+    <div class="card schedule">
+      <div class="card-top">
+        <h3>📅 SCHEDULE</h3>
+        <span class="badge crit" *ngIf="finishSlip > 0">Critical</span>
+      </div>
+      <div class="big">{{ actualProgress }}%</div>
+      <div class="sub">complete · plan {{ plannedProgress }}%</div>
+      <div class="sub-row">
+        <div><span class="lbl">SPI</span><b>{{ spi }}</b></div>
+        <div><span class="lbl">Finish slip</span><b class="danger">+{{ finishSlip }}d</b></div>
+        <div><span class="lbl">Delayed</span><b class="danger">{{ delayedCount }}</b></div>
+        <div><span class="lbl">This week</span><b>{{ thisWeekCount }}</b></div>
+      </div>
+    </div>
+
+    <div class="card finance">
+      <div class="card-top">
+        <h3>💰 FINANCE</h3>
+        <span class="badge ok" *ngIf="variance >= 0">On track</span>
+        <span class="badge crit" *ngIf="variance < 0">Critical</span>
+      </div>
+      <div class="big">€{{ fmtMoney(eac) }}</div>
+      <div class="sub">EAC · budget €{{ fmtMoney(budget) }}</div>
+      <div class="sub-row">
+        <div><span class="lbl">Variance</span><b [class.danger]="variance < 0">€{{ fmtMoney(variance) }}</b></div>
+        <div><span class="lbl">Margin</span><b>{{ margin }}%</b></div>
+      </div>
+    </div>
+
+    <div class="card risks">
+      <div class="card-top">
+        <h3>⚠️ RISKS</h3>
+        <span class="badge crit" *ngIf="riskCritical > 0">Critical</span>
+      </div>
+      <div class="big">€{{ fmtMoney(riskNet) }}</div>
+      <div class="sub">risk exposure · {{ riskTotal }} active</div>
+      <div class="sub-row">
+        <div><span class="lbl">Critical</span><b class="danger">{{ riskCritical }}</b></div>
+        <div><span class="lbl">High</span><b class="danger">{{ riskHigh }}</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 KPI CARDS -->
+  <section class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">ACTUAL PROGRESS</div>
+      <div class="kpi-value">{{ actualProgress }}%</div>
+      <div class="kpi-sub">weighted by duration</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">PLANNED PROGRESS</div>
+      <div class="kpi-value">{{ plannedProgress }}%</div>
+      <div class="kpi-sub">baseline at today</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">SPI</div>
+      <div class="kpi-value" [class.danger]="spi < 1">{{ spi }}</div>
+      <div class="kpi-sub">earned ÷ planned</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">FORECAST FINISH</div>
+      <div class="kpi-value danger">{{ forecastFinish || '—' }}</div>
+      <div class="kpi-sub">baseline {{ baselineFinish || '—' }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">FINISH SLIP</div>
+      <div class="kpi-value danger">+{{ finishSlip }} days</div>
+      <div class="kpi-sub">forecast vs baseline</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">DELAYED ACTIVITIES</div>
+      <div class="kpi-value danger">{{ delayedCount }}</div>
+      <div class="kpi-sub">{{ delayedCount }} overdue</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">MILESTONES</div>
+      <div class="kpi-value">{{ thisWeekCount }}</div>
+      <div class="kpi-sub">due in next 30 days</div>
+    </div>
+  </section>
+
+  <!-- TABS -->
+  <section class="tabs">
+    <button [class.active]="activeTab === 'delayed'" (click)="setTab('delayed')">
+      ⏱ Delayed activities <span class="tab-count">{{ delayedRows.length }}</span>
+    </button>
+    <button [class.active]="activeTab === 'week'" (click)="setTab('week')">
+      📅 This week <span class="tab-count">{{ weekRows.length }}</span>
+    </button>
+    <span class="tab-hint">Click a row to open it in the Gantt</span>
+  </section>
+
+  <!-- TABLE -->
+  <div class="table-wrapper">
+    <table class="ph-table">
+      <thead>
+        <tr>
+          <th>WBS</th>
+          <th>ACTIVITY</th>
+          <th>DEPT</th>
+          <th>BASELINE END</th>
+          <th>FORECAST END</th>
+          <th>SLIP</th>
+          <th>PROGRESS</th>
+          <th>STATUS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of tableRows">
+          <td>{{ a.wbs }}</td>
+          <td><strong>{{ a.name }}</strong></td>
+          <td><span class="dept-badge">{{ a.dept }}</span></td>
+          <td>{{ a.baselineEnd || '—' }}</td>
+          <td>{{ a.forecastEnd || '—' }}</td>
+          <td><span [class.danger]="a.slip > 0">{{ a.slip > 0 ? '+' + a.slip + ' d' : '—' }}</span></td>
+          <td class="prog-cell">
+            <div class="bar"><div class="bar-fill" [style.width.%]="a.progress"></div></div>
+            <span>{{ a.progress }}%</span>
+          </td>
+          <td>
+            <span class="status-badge st-overdue" *ngIf="a.overdueDays > 0">Overdue {{ a.overdueDays }} d</span>
+            <span class="status-badge st-ok" *ngIf="a.overdueDays === 0">On track</span>
+          </td>
+        </tr>
+        <tr *ngIf="tableRows.length === 0">
+          <td colspan="8" class="empty-row">No activities in this view.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div *ngIf="loading" class="loading">Loading…</div>
+</div>

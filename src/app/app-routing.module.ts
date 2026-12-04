@@ -66,6 +66,12 @@ const routes: Routes = [
     canActivate: [AuthGuard, RoleGuard],
     data: { employeePage: 'home', roles: ['EMPLOYEE'] }
   },
+  {
+  path: 'pmo',
+  loadChildren: () => import('./features/dashboard-pmo/dashboard-pmo.module').then(m => m.DashboardPmoModule),
+  canActivate: [AuthGuard, RoleGuard],
+  data: { roles: ['PMO'] }
+},
   { path: 'employee/tasks', component: DashboardEmployeeComponent, canActivate: [AuthGuard, RoleGuard], data: { roles: ['EMPLOYEE'], employeePage: 'tasks' } },
   { path: 'employee/actions', component: DashboardEmployeeComponent, canActivate: [AuthGuard, RoleGuard], data: { roles: ['EMPLOYEE'], employeePage: 'actions' } },
   { path: 'employee/schedule', component: DashboardEmployeeComponent, canActivate: [AuthGuard, RoleGuard], data: { roles: ['EMPLOYEE'], employeePage: 'schedule' } },

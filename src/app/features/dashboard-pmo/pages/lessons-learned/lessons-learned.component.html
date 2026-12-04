@@ -1,0 +1,250 @@
+<div class="pmo-shell">
+  <app-pmo-sidebar></app-pmo-sidebar>
+
+  <main class="pmo-main">
+    <div class="lessons-page">
+
+      <header class="page-header">
+        <div>
+          <h1>3. Lessons learned <small>All projects — what went well and what to improve</small></h1>
+        </div>
+        <button class="btn btn-primary" (click)="openNewLessonModal()">+ Add lesson</button>
+      </header>
+
+      <!-- KPI CARDS -->
+      <section class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">LESSONS</div>
+          <div class="kpi-value">{{ lessonsCount }}</div>
+          <div class="kpi-sub">across all projects</div>
+        </div>
+        <div class="kpi-card good">
+          <div class="kpi-label">WENT WELL</div>
+          <div class="kpi-value">{{ wentWellCount }}</div>
+          <div class="kpi-sub">to repeat</div>
+        </div>
+        <div class="kpi-card warn">
+          <div class="kpi-label">TO IMPROVE</div>
+          <div class="kpi-value">{{ toImproveCount }}</div>
+          <div class="kpi-sub">most often: {{ mostCommonCategory }}</div>
+        </div>
+        <div class="kpi-card danger">
+          <div class="kpi-label">OPEN ACTIONS</div>
+          <div class="kpi-value">{{ openActionsCount }}</div>
+          <div class="kpi-sub">not closed yet</div>
+        </div>
+      </section>
+
+      <!-- FILTERS -->
+      <section class="filters-bar">
+        <input type="text" [(ngModel)]="searchQuery" placeholder="🔍 Search lessons..." class="search-input">
+        <select [(ngModel)]="typeFilter">
+          <option value="">All types</option>
+          <option>Went well</option>
+          <option>To improve</option>
+        </select>
+        <select [(ngModel)]="categoryFilter">
+          <option value="">All categories</option>
+          <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+        </select>
+        <select [(ngModel)]="statusFilter">
+          <option value="">All statuses</option>
+          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+        </select>
+      </section>
+
+      <!-- TABLE -->
+      <div class="table-wrapper" *ngIf="!loading">
+        <table class="lessons-table">
+          <thead>
+            <tr>
+              <th>DATE</th>
+              <th>TYPE</th>
+              <th>LESSON</th>
+              <th>CATEGORY</th>
+              <th>PHASE</th>
+              <th>RECOMMENDATION</th>
+              <th>OWNER</th>
+              <th>STATUS</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of filteredLessons">
+              <td>{{ l.date }}</td>
+              <td><span class="type-badge" [ngClass]="typeClass(l.type)">{{ l.type === 'Went well' ? '✓' : '↺' }} {{ l.type }}</span></td>
+              <td class="lesson-cell">
+                <strong>{{ l.title }}</strong>
+                <p>{{ l.whatHappened }}</p>
+                <small>Cause: {{ l.rootCause }}</small>
+              </td>
+              <td><span class="cat-badge">{{ l.category }}</span></td>
+              <td>{{ l.phase }}</td>
+              <td class="rec-cell">{{ l.recommendation }}</td>
+              <td>{{ l.owner }}</td>
+              <td><span class="status-badge" [ngClass]="statusClass(l.status)">{{ l.status }}</span></td>
+              <td>
+                <button class="btn-icon" (click)="openEditLessonModal(l)">✎</button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredLessons.length === 0">
+              <td colspan="9" class="empty-row">No lessons match your filters.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- MODAL NEW LESSON -->
+      <div class="modal-overlay" *ngIf="showNewLessonModal" (click)="closeNewLessonModal()">
+        <div class="modal modal-wide" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>New lesson learned</h3>
+            <button class="modal-close" (click)="closeNewLessonModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-field">
+              <label>LESSON (SHORT TITLE) *</label>
+              <input [(ngModel)]="newLesson.title">
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>DATE</label>
+                <input type="date" [(ngModel)]="newLesson.date">
+              </div>
+              <div class="form-field">
+                <label>TYPE</label>
+                <select [(ngModel)]="newLesson.type">
+                  <option>Went well</option>
+                  <option>To improve</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>CATEGORY</label>
+                <select [(ngModel)]="newLesson.category">
+                  <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>PHASE</label>
+                <select [(ngModel)]="newLesson.phase">
+                  <option value="">— None —</option>
+                  <option *ngFor="let ph of phases" [value]="ph">{{ ph }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>OWNER</label>
+                <select [(ngModel)]="newLesson.owner">
+                  <option *ngFor="let o of owners" [value]="o">{{ o }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>STATUS</label>
+                <select [(ngModel)]="newLesson.status">
+                  <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>WHAT HAPPENED</label>
+              <textarea [(ngModel)]="newLesson.what" rows="2"></textarea>
+            </div>
+            <div class="form-field">
+              <label>ROOT CAUSE</label>
+              <textarea [(ngModel)]="newLesson.cause" rows="2"></textarea>
+            </div>
+            <div class="form-field">
+              <label>RECOMMENDATION FOR NEXT PROJECTS</label>
+              <textarea [(ngModel)]="newLesson.rec" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-light" (click)="closeNewLessonModal()">Cancel</button>
+            <button class="btn btn-primary" (click)="saveNewLesson()">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL EDIT LESSON -->
+      <div class="modal-overlay" *ngIf="showEditLessonModal && editingLesson" (click)="closeEditLessonModal()">
+        <div class="modal modal-wide" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>Edit lesson</h3>
+            <button class="modal-close" (click)="closeEditLessonModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-field">
+              <label>LESSON (SHORT TITLE) *</label>
+              <input [(ngModel)]="editingLesson.title">
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>DATE</label>
+                <input type="date" [(ngModel)]="editingLesson.date">
+              </div>
+              <div class="form-field">
+                <label>TYPE</label>
+                <select [(ngModel)]="editingLesson.type">
+                  <option>Went well</option>
+                  <option>To improve</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>CATEGORY</label>
+                <select [(ngModel)]="editingLesson.category">
+                  <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>PHASE</label>
+                <select [(ngModel)]="editingLesson.phase">
+                  <option value="">— None —</option>
+                  <option *ngFor="let ph of phases" [value]="ph">{{ ph }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>OWNER</label>
+                <select [(ngModel)]="editingLesson.owner">
+                  <option *ngFor="let o of owners" [value]="o">{{ o }}</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>STATUS</label>
+                <select [(ngModel)]="editingLesson.status">
+                  <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>WHAT HAPPENED</label>
+              <textarea [(ngModel)]="editingLesson.whatHappened" rows="2"></textarea>
+            </div>
+            <div class="form-field">
+              <label>ROOT CAUSE</label>
+              <textarea [(ngModel)]="editingLesson.rootCause" rows="2"></textarea>
+            </div>
+            <div class="form-field">
+              <label>RECOMMENDATION FOR NEXT PROJECTS</label>
+              <textarea [(ngModel)]="editingLesson.recommendation" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer footer-split">
+            <button class="btn btn-danger" (click)="deleteLesson()">🗑 Delete</button>
+            <div class="footer-right">
+              <button class="btn btn-light" (click)="closeEditLessonModal()">Cancel</button>
+              <button class="btn btn-primary" (click)="saveEditLesson()">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
