@@ -1,4 +1,3 @@
-<!-- ✅ HEADER PARTAGÉ (identique à Schedule) -->
 <app-projectum-workspace-header
   [projectId]="projectId"
   [projectName]="projectName"
@@ -6,7 +5,6 @@
   [subtitle]="'Project health overview'">
 </app-projectum-workspace-header>
 
-<!-- ✅ CONTENU HEALTH -->
 <div class="ph-page">
   <header class="ph-header">
     <div>
@@ -14,12 +12,13 @@
     </div>
     <span class="as-of">Status as of {{ statusAsOf }}</span>
   </header>
-  <!-- 3 CARTES -->
+
+  <!-- 3 CARTES = ONGLETS -->
   <section class="cards">
-    <div class="card schedule">
+    <div class="card schedule" [class.active]="activeSection === 'schedule'" (click)="selectSection('schedule')">
       <div class="card-top">
         <h3>📅 SCHEDULE</h3>
-        <span class="badge crit" *ngIf="finishSlip > 0">Critical</span>
+        <span class="badge crit" *ngIf="finishSlip > 0 || delayedCount > 0">Critical</span>
       </div>
       <div class="big">{{ actualProgress }}%</div>
       <div class="sub">complete · plan {{ plannedProgress }}%</div>
@@ -29,9 +28,11 @@
         <div><span class="lbl">Delayed</span><b class="danger">{{ delayedCount }}</b></div>
         <div><span class="lbl">This week</span><b>{{ thisWeekCount }}</b></div>
       </div>
+      <span class="card-link" *ngIf="activeSection === 'schedule'">Details below ↓</span>
+      <span class="card-link muted" *ngIf="activeSection !== 'schedule'">Click for details →</span>
     </div>
 
-    <div class="card finance">
+    <div class="card finance" [class.active]="activeSection === 'finance'" (click)="selectSection('finance')">
       <div class="card-top">
         <h3>💰 FINANCE</h3>
         <span class="badge ok" *ngIf="variance >= 0">On track</span>
@@ -40,12 +41,16 @@
       <div class="big">€{{ fmtMoney(eac) }}</div>
       <div class="sub">EAC · budget €{{ fmtMoney(budget) }}</div>
       <div class="sub-row">
+        <div><span class="lbl">CPI</span><b>{{ cpi || '—' }}</b></div>
         <div><span class="lbl">Variance</span><b [class.danger]="variance < 0">€{{ fmtMoney(variance) }}</b></div>
         <div><span class="lbl">Margin</span><b>{{ margin }}%</b></div>
+        <div><span class="lbl">Overdue pay.</span><b>€{{ fmtMoney(overduePay) }}</b></div>
       </div>
+      <span class="card-link" *ngIf="activeSection === 'finance'">Details below ↓</span>
+      <span class="card-link muted" *ngIf="activeSection !== 'finance'">Click for details →</span>
     </div>
 
-    <div class="card risks">
+    <div class="card risks" [class.active]="activeSection === 'risks'" (click)="selectSection('risks')">
       <div class="card-top">
         <h3>⚠️ RISKS</h3>
         <span class="badge crit" *ngIf="riskCritical > 0">Critical</span>
@@ -55,98 +60,178 @@
       <div class="sub-row">
         <div><span class="lbl">Critical</span><b class="danger">{{ riskCritical }}</b></div>
         <div><span class="lbl">High</span><b class="danger">{{ riskHigh }}</b></div>
+        <div><span class="lbl">Net position</span><b class="danger">€{{ fmtMoney(riskNet) }}</b></div>
+        <div><span class="lbl">Overdue</span><b class="danger">{{ riskOverdue }}</b></div>
       </div>
+      <span class="card-link" *ngIf="activeSection === 'risks'">Details below ↓</span>
+      <span class="card-link muted" *ngIf="activeSection !== 'risks'">Click for details →</span>
     </div>
   </section>
 
-  <!-- 7 KPI CARDS -->
-  <section class="kpi-row">
-    <div class="kpi-card">
-      <div class="kpi-label">ACTUAL PROGRESS</div>
-      <div class="kpi-value">{{ actualProgress }}%</div>
-      <div class="kpi-sub">weighted by duration</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">PLANNED PROGRESS</div>
-      <div class="kpi-value">{{ plannedProgress }}%</div>
-      <div class="kpi-sub">baseline at today</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">SPI</div>
-      <div class="kpi-value" [class.danger]="spi < 1">{{ spi }}</div>
-      <div class="kpi-sub">earned ÷ planned</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">FORECAST FINISH</div>
-      <div class="kpi-value danger">{{ forecastFinish || '—' }}</div>
-      <div class="kpi-sub">baseline {{ baselineFinish || '—' }}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">FINISH SLIP</div>
-      <div class="kpi-value danger">+{{ finishSlip }} days</div>
-      <div class="kpi-sub">forecast vs baseline</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">DELAYED ACTIVITIES</div>
-      <div class="kpi-value danger">{{ delayedCount }}</div>
-      <div class="kpi-sub">{{ delayedCount }} overdue</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">MILESTONES</div>
-      <div class="kpi-value">{{ thisWeekCount }}</div>
-      <div class="kpi-sub">due in next 30 days</div>
-    </div>
-  </section>
+  <!-- ==================== SCHEDULE ==================== -->
+  <ng-container [ngSwitch]="activeSection">
 
-  <!-- TABS -->
-  <section class="tabs">
-    <button [class.active]="activeTab === 'delayed'" (click)="setTab('delayed')">
-      ⏱ Delayed activities <span class="tab-count">{{ delayedRows.length }}</span>
-    </button>
-    <button [class.active]="activeTab === 'week'" (click)="setTab('week')">
-      📅 This week <span class="tab-count">{{ weekRows.length }}</span>
-    </button>
-    <span class="tab-hint">Click a row to open it in the Gantt</span>
-  </section>
+    <ng-container *ngSwitchCase="'schedule'">
+      <section class="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">ACTUAL PROGRESS</div><div class="kpi-value">{{ actualProgress }}%</div><div class="kpi-sub">weighted by duration</div></div>
+        <div class="kpi-card"><div class="kpi-label">PLANNED PROGRESS</div><div class="kpi-value">{{ plannedProgress }}%</div><div class="kpi-sub">baseline at today</div></div>
+        <div class="kpi-card"><div class="kpi-label">SPI</div><div class="kpi-value" [class.danger]="spi < 1">{{ spi }}</div><div class="kpi-sub">earned ÷ planned</div></div>
+        <div class="kpi-card"><div class="kpi-label">FORECAST FINISH</div><div class="kpi-value danger">{{ forecastFinish || '—' }}</div><div class="kpi-sub">baseline {{ baselineFinish || '—' }}</div></div>
+        <div class="kpi-card"><div class="kpi-label">FINISH SLIP</div><div class="kpi-value danger">+{{ finishSlip }} days</div><div class="kpi-sub">forecast vs baseline</div></div>
+        <div class="kpi-card"><div class="kpi-label">DELAYED ACTIVITIES</div><div class="kpi-value danger">{{ delayedCount }}</div><div class="kpi-sub">{{ delayedCount }} overdue</div></div>
+        <div class="kpi-card"><div class="kpi-label">MILESTONES</div><div class="kpi-value">{{ thisWeekCount }}</div><div class="kpi-sub">due in next 30 days</div></div>
+      </section>
 
-  <!-- TABLE -->
-  <div class="table-wrapper">
-    <table class="ph-table">
-      <thead>
-        <tr>
-          <th>WBS</th>
-          <th>ACTIVITY</th>
-          <th>DEPT</th>
-          <th>BASELINE END</th>
-          <th>FORECAST END</th>
-          <th>SLIP</th>
-          <th>PROGRESS</th>
-          <th>STATUS</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let a of tableRows">
-          <td>{{ a.wbs }}</td>
-          <td><strong>{{ a.name }}</strong></td>
-          <td><span class="dept-badge">{{ a.dept }}</span></td>
-          <td>{{ a.baselineEnd || '—' }}</td>
-          <td>{{ a.forecastEnd || '—' }}</td>
-          <td><span [class.danger]="a.slip > 0">{{ a.slip > 0 ? '+' + a.slip + ' d' : '—' }}</span></td>
-          <td class="prog-cell">
-            <div class="bar"><div class="bar-fill" [style.width.%]="a.progress"></div></div>
-            <span>{{ a.progress }}%</span>
-          </td>
-          <td>
-            <span class="status-badge st-overdue" *ngIf="a.overdueDays > 0">Overdue {{ a.overdueDays }} d</span>
-            <span class="status-badge st-ok" *ngIf="a.overdueDays === 0">On track</span>
-          </td>
-        </tr>
-        <tr *ngIf="tableRows.length === 0">
-          <td colspan="8" class="empty-row">No activities in this view.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+      <section class="tabs">
+        <button [class.active]="activeTab === 'delayed'" (click)="setTab('delayed')">⏱ Delayed activities <span class="tab-count">{{ delayedRows.length }}</span></button>
+        <button [class.active]="activeTab === 'week'" (click)="setTab('week')">📅 This week <span class="tab-count">{{ weekRows.length }}</span></button>
+        <span class="tab-hint">Click a row to open it in the Gantt</span>
+      </section>
+
+      <div class="table-wrapper">
+        <table class="ph-table">
+          <thead><tr><th>WBS</th><th>ACTIVITY</th><th>DEPT</th><th>BASELINE END</th><th>FORECAST END</th><th>SLIP</th><th>PROGRESS</th><th>STATUS</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let a of tableRows">
+              <td>{{ a.wbs }}</td>
+              <td><strong>{{ a.name }}</strong></td>
+              <td><span class="dept-badge">{{ a.dept }}</span></td>
+              <td>{{ a.baselineEnd || '—' }}</td>
+              <td>{{ a.forecastEnd || '—' }}</td>
+              <td><span [class.danger]="a.slip > 0">{{ a.slip > 0 ? '+' + a.slip + ' d' : '—' }}</span></td>
+              <td class="prog-cell"><div class="bar"><div class="bar-fill" [style.width.%]="a.progress"></div></div><span>{{ a.progress }}%</span></td>
+              <td>
+                <span class="status-badge st-overdue" *ngIf="a.overdueDays > 0">Overdue {{ a.overdueDays }} d</span>
+                <span class="status-badge st-ok" *ngIf="a.overdueDays === 0">On track</span>
+              </td>
+            </tr>
+            <tr *ngIf="tableRows.length === 0"><td colspan="8" class="empty-row">No activities in this view.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <!-- ==================== FINANCE ==================== -->
+    <ng-container *ngSwitchCase="'finance'">
+      <section class="kpi-row eight">
+        <div class="kpi-card"><div class="kpi-label">SALES</div><div class="kpi-value">€{{ fmtMoney(sales) }}</div><div class="kpi-sub">contract value</div></div>
+        <div class="kpi-card"><div class="kpi-label">BUDGET</div><div class="kpi-value">€{{ fmtMoney(budget) }}</div><div class="kpi-sub">original</div></div>
+        <div class="kpi-card"><div class="kpi-label">ACTUAL COST</div><div class="kpi-value">€{{ fmtMoney(actualCost) }}</div><div class="kpi-sub">{{ budget ? (actualCost / budget * 100 | number:'1.0-0') : 0 }}% of budget spent</div></div>
+        <div class="kpi-card"><div class="kpi-label">COMMITMENT</div><div class="kpi-value">€{{ fmtMoney(commitment) }}</div><div class="kpi-sub">ordered, not yet booked</div></div>
+        <div class="kpi-card"><div class="kpi-label">EAC</div><div class="kpi-value">€{{ fmtMoney(eac) }}</div><div class="kpi-sub">actual + forecast to complete</div></div>
+        <div class="kpi-card"><div class="kpi-label">VARIANCE</div><div class="kpi-value" [class.danger]="variance < 0">€{{ fmtMoney(variance) }}</div><div class="kpi-sub">budget − EAC</div></div>
+        <div class="kpi-card"><div class="kpi-label">CPI</div><div class="kpi-value">{{ cpi || '—' }}</div><div class="kpi-sub">budget ÷ EAC</div></div>
+        <div class="kpi-card"><div class="kpi-label">MARGIN</div><div class="kpi-value">€{{ fmtMoney(margin) }}</div><div class="kpi-sub">budget − EAC</div></div>
+      </section>
+
+      <h2 class="section-title">📈 Progress & cash flow</h2>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">POC over time</div>
+          <div class="chart-sub">Percent of completion · baseline vs actual</div>
+          <div class="legend">
+            <span><i class="ln baseline"></i> Baseline POC</span>
+            <span><i class="ln actual"></i> Actual POC</span>
+            <span><i class="ln today"></i> Today</span>
+          </div>
+          <div class="poc-chart">
+            <div class="poc-bar" [style.height.%]="actualProgress"><span>{{ actualProgress }}%</span></div>
+            <div class="poc-marker" [style.left.%]="plannedProgress">Today</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Cash flow</div>
+          <div class="chart-sub">Payments vs actual cost · cumulative</div>
+          <div class="legend">
+            <span><i class="sq recv"></i> Received</span>
+            <span><i class="sq exp"></i> Expected</span>
+            <span><i class="sq cost"></i> Actual cost</span>
+          </div>
+          <div class="cash-rows">
+            <div class="cash-row"><span>Received</span><b>€{{ fmtMoney(received) }}</b></div>
+            <div class="cash-row"><span>Expected</span><b>€{{ fmtMoney(expected) }}</b></div>
+            <div class="cash-row"><span>Actual cost</span><b>€{{ fmtMoney(actualCost) }}</b></div>
+            <div class="cash-row net"><span>Net cash</span><b>€{{ fmtMoney(received + expected - actualCost) }}</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="table-card">
+          <div class="table-card-head"><h3>💰 Cost by phase <span class="count-pill">{{ phases.length }}</span></h3></div>
+          <table class="ph-table">
+            <thead><tr><th>WBS</th><th>PHASE</th><th>BUDGET</th><th>ACTUAL</th><th>EAC</th><th>VARIANCE</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let p of phases">
+                <td>{{ p.code }}</td>
+                <td><strong>{{ p.name }}</strong></td>
+                <td>€{{ fmtMoney(p.budget) }}</td>
+                <td>€{{ fmtMoney(p.actual) }}</td>
+                <td>€{{ fmtMoney(p.eac) }}</td>
+                <td [class.danger]="p.variance < 0">€{{ fmtMoney(p.variance) }}</td>
+              </tr>
+              <tr *ngIf="phases.length === 0"><td colspan="6" class="empty-row">No phases with cost data yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-head"><h3>💳 Payments & changes</h3></div>
+          <div class="pay-grid">
+            <div class="pay-box"><span>RECEIVED</span><b>€{{ fmtMoney(received) }}</b><small>paid tranches</small></div>
+            <div class="pay-box"><span>STILL EXPECTED</span><b>€{{ fmtMoney(expected) }}</b><small>to be paid</small></div>
+            <div class="pay-box"><span>OVERDUE PAYMENTS</span><b class="danger">€{{ fmtMoney(overduePay) }}</b><small>date passed, not paid</small></div>
+            <div class="pay-box"><span>ACCEPTED CRS</span><b>€0</b><small>0 pending</small></div>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- ==================== RISKS ==================== -->
+    <ng-container *ngSwitchCase="'risks'">
+      <section class="kpi-row eight">
+        <div class="kpi-card"><div class="kpi-label">ACTIVE RISKS</div><div class="kpi-value">{{ riskTotal }}</div><div class="kpi-sub">{{ opportunityTotal }} opportunity</div></div>
+        <div class="kpi-card"><div class="kpi-label">CRITICAL</div><div class="kpi-value danger">{{ riskCritical }}</div><div class="kpi-sub">score 17–25</div></div>
+        <div class="kpi-card"><div class="kpi-label">HIGH</div><div class="kpi-value warn">{{ riskHigh }}</div><div class="kpi-sub">score 10–16</div></div>
+        <div class="kpi-card"><div class="kpi-label">RISK EXPOSURE</div><div class="kpi-value danger">€{{ fmtMoney(riskNet) }}</div><div class="kpi-sub">impact × probability</div></div>
+        <div class="kpi-card"><div class="kpi-label">OPPORTUNITIES</div><div class="kpi-value good">€{{ fmtMoney(opportunityNet) }}</div><div class="kpi-sub">potential upside</div></div>
+        <div class="kpi-card"><div class="kpi-label">CONTINGENCY</div><div class="kpi-value">€{{ fmtMoney(contingency) }}</div><div class="kpi-sub">from CON WBS line</div></div>
+        <div class="kpi-card"><div class="kpi-label">NET POSITION</div><div class="kpi-value danger">€{{ fmtMoney(riskNet) }}</div><div class="kpi-sub">contingency − risks + opps</div></div>
+        <div class="kpi-card"><div class="kpi-label">OVERDUE MITIGATIONS</div><div class="kpi-value danger">{{ riskOverdue }}</div><div class="kpi-sub">open variance</div></div>
+      </section>
+
+      <div class="split-grid">
+        <div class="table-card">
+          <div class="table-card-head"><h3>🔥 Top risks <span class="count-pill">{{ risks.length }}</span></h3></div>
+          <table class="ph-table">
+            <thead><tr><th>#</th><th>RISK</th><th>OWNER</th><th>SCORE</th><th>DUE</th><th>STATE</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let r of risks">
+                <td>{{ r.code }}</td>
+                <td><strong>{{ r.description }}</strong></td>
+                <td>{{ r.owner }}</td>
+                <td><span class="risk-pill" [ngClass]="riskLevelClass(r.level)">{{ r.score }} · {{ r.level }}</span></td>
+                <td>{{ r.due || '—' }}</td>
+                <td><span class="state-pill">{{ r.state }}</span></td>
+              </tr>
+              <tr *ngIf="risks.length === 0"><td colspan="6" class="empty-row">No active risks.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-head"><h3>🗺️ Heat map <small>impact × probability</small></h3></div>
+          <div class="heatmap">
+            <div class="hm-cell" *ngFor="let c of heatCells" [ngClass]="heatClass(c.level)">
+              <span *ngIf="c.count">{{ c.count }}</span>
+            </div>
+          </div>
+          <div class="hm-axis">Rows = impact (5 top), columns = probability.</div>
+        </div>
+      </div>
+    </ng-container>
+
+  </ng-container>
 
   <div *ngIf="loading" class="loading">Loading…</div>
 </div>
