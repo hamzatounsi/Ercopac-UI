@@ -9,7 +9,9 @@ export interface Ref { id:number; name:string; }
 // Customer / project saved on a ticket: id is the Projectum record, null for a manual (historical or external) entry
 export interface SavedRef { id:number|null; name:string; }
 export interface UserSummary { id:number; fullName:string; email:string; role:string; }
-export interface Ticket { id:number; ticketNumber:string; subject:string; organisationId:number; organisationName:string; status:TicketStatus|null; priority:TicketPriority; category:TicketCategory; site?:string; client?:UserSummary; assignee?:UserSummary; createdAt:string; updatedAt:string; lastMessageAt?:string; unreadCount:number; customer?:SavedRef; project?:SavedRef; l2Technician?:UserSummary; overdue:boolean; projectNumber?:string; projectYear?:number; statusRef?:StatusRef|null; }
+export interface Ticket { id:number; ticketNumber:string; subject:string; organisationId:number; organisationName:string; status:TicketStatus|null; priority:TicketPriority; category:TicketCategory; site?:string; client?:UserSummary; assignee?:UserSummary; createdAt:string; updatedAt:string; lastMessageAt?:string; unreadCount:number; customer?:SavedRef; project?:SavedRef; l2Technician?:UserSummary; overdue:boolean; projectNumber?:string; projectYear?:number; statusRef?:StatusRef|null;
+  /** N° Commessa to display: typed on the ticket, else linked project, else the equipment's project; null when none. */
+  resolvedProjectNumber?:string|null; }
 // Status of a ticket as shown on badges (status on Ticket is its code)
 export interface StatusRef { id:number; code:string; name:string; color:string; isClosed:boolean; }
 export interface ContactPerson { name?:string|null; email?:string|null; phone?:string|null; }

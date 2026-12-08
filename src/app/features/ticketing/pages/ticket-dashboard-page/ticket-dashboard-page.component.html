@@ -30,7 +30,7 @@
 
     <button type="button" class="tk-card" *ngFor="let t of tickets" (click)="open(t)">
       <div class="tk-card-head">
-        <span class="meta">#{{ t.ticketNumber }}<ng-container *ngIf="t.customer"> · <span class="text-upper">{{ t.customer.name | upperName }}</span></ng-container><ng-container *ngIf="t.projectNumber"> · {{ 'ticketing.list.orderNumber' | translate }} {{ t.projectNumber }}</ng-container><ng-container *ngIf="t.site"> · {{ t.site }}</ng-container></span>
+        <span class="meta">#{{ t.ticketNumber }}<ng-container *ngIf="t.customer"> · <span class="text-upper">{{ t.customer.name | upperName }}</span></ng-container><ng-container *ngIf="commessa(t) as n"> · {{ 'ticketing.list.orderNumber' | translate }} {{ n }}</ng-container><ng-container *ngIf="t.site"> · {{ t.site }}</ng-container></span>
         <span class="badges">
           <app-ticket-status-badge [status]="t.statusRef"></app-ticket-status-badge>
           <span class="priority" [ngClass]="'p-' + t.priority.toLowerCase()">{{ labels.priorityLabel(t.priority) }}</span>
@@ -117,7 +117,7 @@
                 </small>
               </td>
               <td class="muted-sm text-upper">{{ t.customer?.name || '—' }}</td>
-              <td class="muted-sm mono">{{ t.projectNumber || '—' }}</td>
+              <td class="muted-sm mono">{{ commessa(t) || '—' }}</td>
               <td class="muted-sm">{{ t.site || '—' }}</td>
               <td><app-ticket-status-badge [status]="t.statusRef"></app-ticket-status-badge></td>
               <td><span class="priority" [ngClass]="'p-' + t.priority.toLowerCase()">{{ labels.priorityLabel(t.priority) }}</span></td>

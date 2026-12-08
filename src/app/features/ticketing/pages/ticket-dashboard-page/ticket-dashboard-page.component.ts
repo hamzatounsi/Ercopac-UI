@@ -116,6 +116,8 @@ export class TicketDashboardPageComponent implements OnInit, OnDestroy {
   newTicket(): void { void this.router.navigate(['/tickets/new']); }
   shortName(name?: string): string { if (!name) return ''; const p = name.split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : name; }
   label(category: string): string { return this.labels.categoryLabel(category); }
+  /** N° Commessa resolved by the backend; projectNumber only while an older backend without the field answers. */
+  commessa(t: Ticket): string | null { return t.resolvedProjectNumber || t.projectNumber || null; }
 
   private query(): TicketFilters {
     const from = this.period === 'all' ? null : new Date(Date.now() - PERIOD_DAYS[this.period] * 86_400_000).toISOString();
