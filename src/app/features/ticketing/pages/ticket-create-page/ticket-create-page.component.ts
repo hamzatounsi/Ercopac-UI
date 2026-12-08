@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from 'src/app/core/auth/auth.service';
-import { ChatContact, CustomerProject, FormOptions, ORIGIN_LABELS, TicketCategory, TicketOrigin, TicketPriority, UserSummary } from '../../models/ticket.models';
+import { ChatContact, CustomerProject, FormOptions, ORIGIN_LABELS, TicketCategory, TicketOrigin, TicketPriority, UserSummary, projectKey, projectLink } from '../../models/ticket.models';
 import { PickOption } from '../../components/select-or-manual/select-or-manual.component';
 import { DirectChatService } from '../../services/direct-chat.service';
 import { TicketService } from '../../services/ticket.service';
@@ -40,6 +40,7 @@ export class TicketCreatePageComponent implements OnInit {
     origin: (this.isStaff ? 'PHONE' : 'WEB') as TicketOrigin,
     customerId: null as number | null,
     site: '',
+    /** Picker key of the linked project (see projectKey): Projectum or added by hand in the customer's Projects tab. */
     projectId: null as number | null,
     equipmentId: null as number | null,
     clientUserId: null as number | null,
@@ -72,7 +73,7 @@ export class TicketCreatePageComponent implements OnInit {
   // Customer names are shown in upper case (display only: the search still matches any case)
   get customerOptions(): PickOption[] { return this.options.customers.map(c => ({ id: c.id, label: c.name.toUpperCase() })); }
   get projectOptions(): PickOption[] {
-    return this.options.projects.map(p => ({ id: p.id, label: p.name, hint: [p.code, p.year].filter(v => v != null && v !== '').join(' · ') || undefined }));
+    return this.options.projects.map(p => ({ id: projectKey(p), label: p.name, hint: [p.code, p.year].filter(v => v != null && v !== '').join(' · ') || undefined }));
   }
 
   /** Reloads the customer's sites, equipment and projects; clears choices that belonged to the previous customer. */
@@ -84,7 +85,7 @@ export class TicketCreatePageComponent implements OnInit {
         this.options = o;
         this.form.customerId = o.customerId ?? null;
         // A linked project stays when the new list still offers it (project picked before the customer)
-        if (this.form.projectId != null && !o.projects.some(p => p.id === this.form.projectId)) this.selectProject(null);
+        if (this.form.projectId != null && !o.projects.some(p => projectKey(p) === this.form.projectId)) this.selectProject(null);
         this.form.equipmentId = null;
         if (!o.sites.some(s => s.name === this.form.site)) this.form.site = '';
         this.loadingOptions = false;
@@ -100,10 +101,10 @@ export class TicketCreatePageComponent implements OnInit {
     if (on || this.form.customerId) this.loadOptions(null);
   }
 
-  /** Linking a Projectum project copies its name, number and year (read-only). */
-  selectProject(id: number | null): void {
-    const p: CustomerProject | undefined = this.options.projects.find(x => x.id === id);
-    this.form.projectId = p ? p.id : null;
+  /** Linking a project copies its name, number and year (read-only). */
+  selectProject(key: number | null): void {
+    const p: CustomerProject | undefined = this.options.projects.find(x => projectKey(x) === key);
+    this.form.projectId = p ? projectKey(p) : null;
     this.form.projectName = p?.name ?? '';
     this.form.projectNumber = p?.code ?? '';
     this.form.projectYear = p?.year ?? null;
@@ -162,7 +163,7 @@ export class TicketCreatePageComponent implements OnInit {
       site: this.form.site.trim() || null,
       customerId: this.isStaff && !this.customerManual ? this.form.customerId : null,
       customerName: this.isStaff && this.customerManual ? this.form.customerName.trim() : null,
-      projectId: this.projectManual ? null : this.form.projectId,
+      ...projectLink(this.projectManual ? null : this.form.projectId),
       projectName: this.projectManual ? this.form.projectName.trim() : null,
       projectNumber: this.projectManual ? this.form.projectNumber.trim() || null : null,
       projectYear: this.projectManual && this.form.projectYear != null ? +this.form.projectYear : null,

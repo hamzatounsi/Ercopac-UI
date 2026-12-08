@@ -6,7 +6,7 @@ import { AuthService } from 'src/app/core/auth/auth.service';
 import {
   ATTACHMENT_ACCEPT, Attachment, ContactPerson, TicketStatusDef, attachmentSizeError,
   Agent, FormOptions, LANGUAGES, ORIGIN_LABELS, TicketActivity, TicketCategory, TicketDetails, TicketMessage, TicketOrigin,
-  TicketPriority, TicketStatus, UserSummary
+  TicketPriority, TicketStatus, UserSummary, isTypedProject, projectKey, projectLink, ticketProjectKey
 } from '../../models/ticket.models';
 import { TicketContext, TicketService } from '../../services/ticket.service';
 import { PickOption } from '../../components/select-or-manual/select-or-manual.component';
@@ -218,8 +218,10 @@ export class TicketDetailsPageComponent implements OnInit, OnDestroy {
 
   get customerOptions(): PickOption[] { return this.options.customers.map(c => ({ id: c.id, label: c.name.toUpperCase() })); }
   get projectOptions(): PickOption[] {
-    return this.options.projects.map(p => ({ id: p.id, label: p.name, hint: [p.code, p.year].filter(v => v != null && v !== '').join(' · ') || undefined }));
+    return this.options.projects.map(p => ({ id: projectKey(p), label: p.name, hint: [p.code, p.year].filter(v => v != null && v !== '').join(' · ') || undefined }));
   }
+  /** Picker key of the project linked to the ticket (Projectum or added by hand in the Projects tab). */
+  get projectSelection(): number | null { return this.details ? ticketProjectKey(this.details.ticket) : null; }
   /** Resource type of the current L2 technician, so the cascading choice opens on it. */
   get l2ResourceTypeId(): number | null {
     const id = this.details?.ticket.l2Technician?.id;
@@ -229,8 +231,8 @@ export class TicketDetailsPageComponent implements OnInit, OnDestroy {
   setCustomer(customerId: number | null): void {
     // Site, project and equipment belong to the previous customer; a manual project is kept
     const t = this.details!.ticket;
-    const keep = t.project && t.project.id == null ? this.currentContext() : null;
-    this.saveContext({ customerId, site: null, projectId: null, equipmentId: null,
+    const keep = isTypedProject(t) ? this.currentContext() : null;
+    this.saveContext({ customerId, site: null, projectId: null, customerProjectId: null, equipmentId: null,
       projectName: keep?.projectName ?? null, projectNumber: keep?.projectNumber ?? null, projectYear: keep?.projectYear ?? null }, this.i18n.t('ticketing.details.customerUpdated'));
   }
   setCustomerManual(on: boolean): void {
@@ -243,18 +245,18 @@ export class TicketDetailsPageComponent implements OnInit, OnDestroy {
     this.saveContext({ ...this.currentContext(), customerId: null, customerName: name, site: null, equipmentId: null }, this.i18n.t('ticketing.details.customerUpdated'));
   }
 
-  setProject(projectId: number | null): void { this.setContext({ projectId, projectName: null, projectNumber: null, projectYear: null }); }
+  setProject(key: number | null): void { this.setContext({ ...projectLink(key), projectName: null, projectNumber: null, projectYear: null }); }
   setProjectManual(on: boolean): void {
     this.projectManual = on;
     const p = this.details?.ticket;
-    this.projectDraft = on && p?.project && p.project.id == null ? { name: p.project.name, number: p.projectNumber ?? '', year: p.projectYear ?? null } : { name: '', number: '', year: null };
+    this.projectDraft = on && p && isTypedProject(p) ? { name: p.project?.name ?? '', number: p.projectNumber ?? '', year: p.projectYear ?? null } : { name: '', number: '', year: null };
   }
   saveManualProject(): void {
     const name = this.projectDraft.name.trim();
     const year = this.projectDraft.year;
     if (!name) { this.flash(this.i18n.t('ticketing.details.enterProjectName')); return; }
     if (year != null && (!Number.isInteger(+year) || +year < 1900 || +year > 2100)) { this.flash(this.i18n.t('ticketing.details.yearMustBetween1900')); return; }
-    this.setContext({ projectId: null, projectName: name, projectNumber: this.projectDraft.number.trim() || null, projectYear: year == null ? null : +year });
+    this.setContext({ projectId: null, customerProjectId: null, projectName: name, projectNumber: this.projectDraft.number.trim() || null, projectYear: year == null ? null : +year });
   }
 
   setContext(change: Partial<TicketContext>): void {
@@ -343,11 +345,11 @@ export class TicketDetailsPageComponent implements OnInit, OnDestroy {
   private currentContext(): TicketContext {
     const t = this.details!.ticket;
     const manualCustomer = !!t.customer && t.customer.id == null;
-    const manualProject = !!t.project && t.project.id == null;
+    const manualProject = isTypedProject(t);
     return {
       customerId: t.customer?.id ?? null, customerName: manualCustomer ? t.customer!.name : null,
       site: t.site ?? null, equipmentId: this.details!.equipment?.id ?? null,
-      projectId: t.project?.id ?? null, projectName: manualProject ? t.project!.name : null,
+      projectId: t.project?.id ?? null, customerProjectId: t.customerProjectId ?? null, projectName: manualProject ? t.project!.name : null,
       projectNumber: manualProject ? t.projectNumber ?? null : null, projectYear: manualProject ? t.projectYear ?? null : null
     };
   }
@@ -355,7 +357,7 @@ export class TicketDetailsPageComponent implements OnInit, OnDestroy {
   private syncContextDrafts(): void {
     const t = this.details?.ticket;
     this.customerManual = !!t?.customer && t.customer.id == null;
-    this.projectManual = !!t?.project && t.project.id == null;
+    this.projectManual = !!t && isTypedProject(t);
     this.setCustomerManual(this.customerManual);
     this.setProjectManual(this.projectManual);
   }

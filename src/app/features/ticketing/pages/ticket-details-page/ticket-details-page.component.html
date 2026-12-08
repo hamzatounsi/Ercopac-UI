@@ -119,7 +119,7 @@
               <small class="muted block" *ngIf="d.ticket.project && (d.ticket.projectNumber || d.ticket.projectYear)">
                 <ng-container *ngIf="d.ticket.projectNumber">{{ 'ticketing.details.noProjectnumber' | translate: { projectNumber: d.ticket.projectNumber } }}</ng-container><ng-container *ngIf="d.ticket.projectNumber && d.ticket.projectYear"> · </ng-container><ng-container *ngIf="d.ticket.projectYear">{{ d.ticket.projectYear }}</ng-container>
               </small>
-              <app-select-or-manual *ngIf="editable" [label]="'ticketing.details.project' | translate" [compact]="true" [options]="projectOptions" [selectedId]="projectManual ? null : (d.ticket.project?.id ?? null)"
+              <app-select-or-manual *ngIf="editable" [label]="'ticketing.details.project' | translate" [compact]="true" [options]="projectOptions" [selectedId]="projectManual ? null : projectSelection"
                                     [selectedLabel]="d.ticket.project?.name" (selectedIdChange)="setProject($event)" [manual]="projectManual" (manualChange)="setProjectManual($event)"
                                     [disabled]="saving" [noneLabel]="'ticketing.details.noProject' | translate" [emptyText]="d.ticket.customer?.id ? ('ticketing.details.noProjectCustomer' | translate) : ('ticketing.details.noProjectumProject' | translate)"
                                     [manualLabel]="'ticketing.details.enterManually' | translate" [linkedLabel]="'ticketing.details.chooseFromProjectum' | translate">

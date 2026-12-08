@@ -11,7 +11,9 @@ export interface SavedRef { id:number|null; name:string; }
 export interface UserSummary { id:number; fullName:string; email:string; role:string; }
 export interface Ticket { id:number; ticketNumber:string; subject:string; organisationId:number; organisationName:string; status:TicketStatus|null; priority:TicketPriority; category:TicketCategory; site?:string; client?:UserSummary; assignee?:UserSummary; createdAt:string; updatedAt:string; lastMessageAt?:string; unreadCount:number; customer?:SavedRef; project?:SavedRef; l2Technician?:UserSummary; overdue:boolean; projectNumber?:string; projectYear?:number; statusRef?:StatusRef|null;
   /** N° Commessa to display: typed on the ticket, else linked project, else the equipment's project; null when none. */
-  resolvedProjectNumber?:string|null; }
+  resolvedProjectNumber?:string|null;
+  /** Project of the customer's Projects tab (added by hand) the ticket is linked to; project.id is then null. */
+  customerProjectId?:number|null; }
 // Status of a ticket as shown on badges (status on Ticket is its code)
 export interface StatusRef { id:number; code:string; name:string; color:string; isClosed:boolean; }
 export interface ContactPerson { name?:string|null; email?:string|null; phone?:string|null; }
@@ -68,6 +70,16 @@ export interface Contact { id:number; fullName:string; jobTitle?:string; email?:
 export interface Equipment { id:number; typeId?:number; typeName?:string; name:string; serialNumber?:string; note?:string; siteId?:number; siteName?:string; projectId?:number; customerProjectId?:number; projectName?:string; }
 // Projectum project of the customer (manual = false, id = Projectum id) or a project added by hand in the Projects tab
 export interface CustomerProject { id:number; code?:string; name:string; phase?:string; year?:number; manual:boolean; }
+/** Key of a project in the project pickers: the Projectum id, or minus the id of a project added by hand (the ids overlap). */
+export function projectKey(p: CustomerProject): number { return p.manual ? -p.id : p.id; }
+/** Request fields of a picker key: projectId (Projectum) or customerProjectId (added by hand in the Projects tab). */
+export function projectLink(key: number | null): { projectId: number | null; customerProjectId: number | null } {
+  return { projectId: key != null && key > 0 ? key : null, customerProjectId: key != null && key < 0 ? -key : null };
+}
+/** Picker key of the project linked to a ticket, null when none or typed by hand on the ticket. */
+export function ticketProjectKey(t: Ticket): number | null { return t.customerProjectId ? -t.customerProjectId : t.project?.id ?? null; }
+/** Project typed by hand on the ticket itself (not linked to any project record). */
+export function isTypedProject(t: Ticket): boolean { return !!t.project && t.project.id == null && !t.customerProjectId; }
 export interface FormOptions { customers:Ref[]; customerId?:number; sites:Site[]; equipment:Equipment[]; projects:CustomerProject[]; }
 
 // Performance dashboard
