@@ -1,0 +1,151 @@
+<div class="pmo-shell">
+  <app-pmo-sidebar></app-pmo-sidebar>
+
+  <main class="pmo-main">
+    <div class="ph-page">
+
+      <!-- FILTRES -->
+      <section class="filters-top">
+        <label>PROJECT
+          <select [(ngModel)]="projectFilter" (change)="applyFilters()">
+            <option value="">All projects ({{ projects.length }})</option>
+            <option *ngFor="let p of projects" [value]="p">{{ p }}</option>
+          </select>
+        </label>
+        <label>PM
+          <select [(ngModel)]="pmFilter" (change)="applyFilters()">
+            <option value="">All PMs ({{ pms.length }})</option>
+            <option *ngFor="let p of pms" [value]="p">{{ p }}</option>
+          </select>
+        </label>
+        <label>COUNTRY
+          <select [(ngModel)]="countryFilter" (change)="applyFilters()">
+            <option value="">All countries ({{ countries.length }})</option>
+            <option *ngFor="let c of countries" [value]="c">{{ c }}</option>
+          </select>
+        </label>
+        <label>CUSTOMER
+          <select [(ngModel)]="customerFilter" (change)="applyFilters()">
+            <option value="">All customers ({{ customers.length }})</option>
+            <option *ngFor="let c of customers" [value]="c">{{ c }}</option>
+          </select>
+        </label>
+        <button class="reset" (click)="reset()">↺ Reset</button>
+        <span class="count"><strong>{{ filtered.length }}</strong> of {{ total }} projects · {{ notCompleted }} not completed</span>
+      </section>
+
+      <!-- TITRE -->
+      <header class="ph-header">
+        <h1>Portfolio health <small>All projects</small></h1>
+        <span class="as-of">Status as of {{ statusAsOf }}</span>
+      </header>
+
+      <!-- 3 CARTES -->
+      <section class="cards">
+        <!-- SCHEDULE -->
+        <div class="card schedule">
+          <div class="card-top">
+            <h3>📅 SCHEDULE</h3>
+            <span class="badge crit" *ngIf="lateCount > 0">Critical</span>
+          </div>
+          <div class="big">{{ actualProgress }}%</div>
+          <div class="sub">complete · plan {{ plannedProgress }}% (budget-weighted)</div>
+          <div class="sub-row">
+            <div><span class="lbl">SPI</span><b>{{ portfolioSpi }}</b></div>
+            <div><span class="lbl">Late projects</span><b class="danger">{{ lateCount }}</b></div>
+            <div><span class="lbl">Delayed act.</span><b class="danger">{{ delayedTotal }}</b></div>
+            <div><span class="lbl">This week</span><b>{{ weekRows.length }}</b></div>
+          </div>
+          <a class="card-link" (click)="setTab('delayed')">Details below ↓</a>
+        </div>
+
+        <!-- FINANCE -->
+        <div class="card finance">
+          <div class="card-top">
+            <h3>💰 FINANCE</h3>
+            <span class="badge crit" *ngIf="variance < 0">Critical</span>
+          </div>
+          <div class="big">€{{ fmtMoney(totalEac) }}</div>
+          <div class="sub">EAC · budget €{{ fmtMoney(totalBudget) }}</div>
+          <div class="sub-row">
+            <div><span class="lbl">CPI</span><b [class.danger]="cpi < 1">{{ cpi }}</b></div>
+            <div><span class="lbl">Variance</span><b [class.danger]="variance < 0">€{{ fmtMoney(variance) }}</b></div>
+            <div><span class="lbl">Margin</span><b>{{ margin }}%</b></div>
+            <div><span class="lbl">Overdue pay.</span><b>€{{ fmtMoney(overduePay) }}</b></div>
+          </div>
+          <a class="card-link">Click for details →</a>
+        </div>
+
+        <!-- RISKS -->
+        <div class="card risks">
+          <div class="card-top">
+            <h3>⚠️ RISKS</h3>
+            <span class="badge crit" *ngIf="riskCritical > 0">Critical</span>
+          </div>
+          <div class="big">€{{ fmtMoney(riskNet) }}</div>
+          <div class="sub">risk exposure · {{ riskTotal }} active in {{ riskProjects }} projects</div>
+          <div class="sub-row">
+            <div><span class="lbl">Critical</span><b class="danger">{{ riskCritical }}</b></div>
+            <div><span class="lbl">High</span><b class="danger">{{ riskHigh }}</b></div>
+            <div><span class="lbl">Net position</span><b class="danger">€{{ fmtMoney(riskNet) }}</b></div>
+            <div><span class="lbl">Overdue</span><b class="danger">{{ riskOverdue }}</b></div>
+          </div>
+          <a class="card-link">Click for details →</a>
+        </div>
+      </section>
+
+      <!-- 7 KPI CARDS -->
+      <section class="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">ACTUAL PROGRESS</div><div class="kpi-value">{{ actualProgress }}%</div><div class="kpi-sub">budget-weighted</div></div>
+        <div class="kpi-card"><div class="kpi-label">PLANNED PROGRESS</div><div class="kpi-value">{{ plannedProgress }}%</div><div class="kpi-sub">baseline at today</div></div>
+        <div class="kpi-card"><div class="kpi-label">PORTFOLIO SPI</div><div class="kpi-value">{{ portfolioSpi }}</div><div class="kpi-sub">earned ÷ planned</div></div>
+        <div class="kpi-card"><div class="kpi-label">LATE PROJECTS</div><div class="kpi-value danger">{{ lateCount }}</div><div class="kpi-sub">past planned end</div></div>
+        <div class="kpi-card"><div class="kpi-label">MAX FINISH SLIP</div><div class="kpi-value danger">+{{ maxSlip }} days</div><div class="kpi-sub">worst project</div></div>
+        <div class="kpi-card"><div class="kpi-label">DELAYED ACTIVITIES</div><div class="kpi-value danger">{{ delayedTotal }}</div><div class="kpi-sub">overdue</div></div>
+        <div class="kpi-card"><div class="kpi-label">MILESTONES</div><div class="kpi-value">{{ milestones30 }}</div><div class="kpi-sub">due in next 30 days</div></div>
+      </section>
+
+      <!-- TABS -->
+      <section class="tabs">
+        <button [class.active]="activeTab === 'projects'" (click)="setTab('projects')">📁 Projects <span class="tab-count">{{ filtered.length }}</span></button>
+        <button [class.active]="activeTab === 'delayed'" (click)="setTab('delayed')">⏱ Delayed activities <span class="tab-count">{{ delayedRows.length }}</span></button>
+        <button [class.active]="activeTab === 'week'" (click)="setTab('week')">📅 This week <span class="tab-count">{{ weekRows.length }}</span></button>
+        <span class="tab-hint">Click a row to open the project's Health</span>
+      </section>
+
+      <!-- TABLE -->
+      <div class="table-wrapper">
+        <table class="ph-table">
+          <thead>
+            <tr>
+              <th>PROJECT</th><th>PM</th><th>CUSTOMER</th><th>COUNTRY</th>
+              <th>PROGRESS (ACTUAL | PLAN)</th><th>SPI</th><th>FINISH</th><th>SLIP</th><th>DELAYED</th><th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of tableRows">
+              <td><strong>{{ r.name }}</strong> <small>{{ r.code }}</small></td>
+              <td>{{ r.pm || '(not assigned)' }}</td>
+              <td>{{ r.customer || '—' }}</td>
+              <td>{{ r.country || '—' }}</td>
+              <td class="prog-cell">
+                <div class="bar"><div class="bar-fill" [style.width.%]="r.progress"></div></div>
+                <span>{{ fmtPctBar(r) }}</span>
+              </td>
+              <td>{{ r.spi ?? '—' }}</td>
+              <td>{{ r.plannedEnd || '—' }}</td>
+              <td><span [class.danger]="r.slipDays > 0">{{ r.slipDays > 0 ? '+' + r.slipDays + ' d' : '—' }}</span></td>
+              <td><span [class.danger]="r.delayedActivities > 0">{{ r.delayedActivities || '—' }}</span></td>
+              <td><span class="status-badge" [ngClass]="statusClass(r.status)">{{ r.status }}</span></td>
+            </tr>
+            <tr *ngIf="tableRows.length === 0">
+              <td colspan="10" class="empty-row">No projects in this view.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div *ngIf="loading" class="loading">Loading…</div>
+    </div>
+  </main>
+</div>

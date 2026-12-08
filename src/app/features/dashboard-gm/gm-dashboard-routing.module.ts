@@ -20,7 +20,7 @@ import { MyDepartmentPageComponent } from '../dashboard-department/pages/my-depa
 import { MyCsProjectsPageComponent } from './pages/my-cs-projects-page/my-cs-projects-page.component';
 import { CompanyDashboardComponent } from './pages/company-dashboard/company-dashboard.component';
 import { ProjectPerformanceComponent } from './pages/project-performance/project-performance.component';
-
+import { ProjectHealthComponent } from './pages/project-health/project-health.component';
 const projectumAccessRoles = [
   'ROLE_PLATFORM_OWNER',
   'ROLE_PROJECT_MANAGER',
@@ -57,6 +57,7 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+
       {
         path: 'projects/:id/milestones',
         component: MilestoneDashboardComponent,
@@ -71,6 +72,7 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+      { path: 'projects/:id/health', component: ProjectHealthComponent },
       {
         path: 'projectum/schedule-init',
         component: GmProjectScheduleInitComponent,

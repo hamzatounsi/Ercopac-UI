@@ -19,7 +19,8 @@ export type AppRole =
   | 'SYSTEM_ENGINEER'
   | 'CLIENT'
   | 'H24'
-  | 'H24_LEAD';
+  | 'H24_LEAD'
+  | 'PMO'; 
 
 interface JwtPayload {
   sub?: string;

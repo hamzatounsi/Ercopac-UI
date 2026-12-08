@@ -1206,11 +1206,27 @@
       "resourceTypes": "Resource types",
       "refresh": "Refresh",
       "tabsLabel": "Department sections",
-      "tabs": {
+         "tabs": {
         "resources": "Resources",
         "suppliers": "Suppliers",
         "activities": "Activities",
-        "holidays": "Holidays"
+        "holidays": "Holidays",
+        "load": "Load"
+      },
+      "load": {
+        "peakTotal": "Peak total",
+        "totalHours": "Total hours",
+        "resourceType": "RES. TYPE",
+        "peak": "PEAK",
+        "available": "avail",
+        "total": "TOTAL",
+        "atCapacity": "at capacity",
+        "overCapacity": "over capacity",
+        "chartTitle": "Resources by type over time",
+        "chartHint": "One bar per res. type, side by side · red mark = capacity of that type",
+        "resourcesView": "Resources",
+        "hoursView": "Hours",
+        "capacityLegend": "Capacity of each res. type · red value = over capacity"
       },
       "kpi": {
         "label": "Department summary",
