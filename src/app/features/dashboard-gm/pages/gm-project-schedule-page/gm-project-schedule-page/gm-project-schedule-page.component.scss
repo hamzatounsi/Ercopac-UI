@@ -289,3 +289,10 @@ tr.gantt-row {
   width: 12px;
   height: 0;
 }
+
+
+// Disabled hint shown in the resource / supplier pickers when nothing matches the chosen resource type
+.sp-option-hint {
+  font-style: italic;
+  color: #6b7280;
+}

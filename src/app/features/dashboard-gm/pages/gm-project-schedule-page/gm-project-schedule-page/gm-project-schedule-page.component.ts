@@ -123,7 +123,23 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   dayWidth = 40;
   project: ProjectDashboardRow | null = null;
   resourceSearchTerm = '';
-  filteredResourceOptions: { id: number; fullName: string; departmentCode: string; resourceType: string }[] = [];
+  private _filteredResourceOptions: { id: number; fullName: string; departmentCode: string; resourceType: string }[] = [];
+  // Cached so the native <select> keeps the same <optgroup>/<option> elements between change-detection runs.
+  // A getter that built new group objects on every run made Angular recreate the options and the dropdown could not open.
+  private _groupedResourceOptions: { type: string; users: { id: number; fullName: string; departmentCode: string; resourceType: string }[] }[] = [];
+  get filteredResourceOptions(): { id: number; fullName: string; departmentCode: string; resourceType: string }[] {
+    return this._filteredResourceOptions;
+  }
+  set filteredResourceOptions(value: { id: number; fullName: string; departmentCode: string; resourceType: string }[]) {
+    this._filteredResourceOptions = value ?? [];
+    const groups = new Map<string, { id: number; fullName: string; departmentCode: string; resourceType: string }[]>();
+    this._filteredResourceOptions.forEach(u => {
+      const key = u.resourceType || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(u);
+    });
+    this._groupedResourceOptions = Array.from(groups.entries()).map(([type, users]) => ({ type, users }));
+  }
 
   readonly rowHeight = 28;
   readonly activityBarTop = 9;
@@ -258,6 +274,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   taskResources: TaskResourceAssignment[] = [];
   private supplierAssignmentIds = new Set<number>();
   supplierOptions: { id: number; code: string | null; name: string; resourceTypeCodes: string[] }[] = [];
+  /** False while a picker list is being fetched, so the "nothing linked" hint is not shown during loading. */
+  supplierOptionsLoaded = false;
+  resourceOptionsLoaded = false;
 
   newResource: TaskResourceAssignment = {
     resourceType: '',
@@ -727,6 +746,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   // ---------------- Drawer ----------------
   selectTask(task: GmProjectScheduleTask): void {
     this.closeContextMenu();
+    if (this.drawerOpen && this.selectedTask?.id !== task.id) {
+      // The bottom panel stays open: load the new task's resources, suppliers and pickers, keep the current tab
+      const currentTab = this.activeDetailTab;
+      this.openTaskDrawer(task);
+      this.activeDetailTab = currentTab;
+      return;
+    }
     this.selectedTask = task;
   }
 
@@ -758,14 +784,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       unitsPercent: 100, cost: 0, assignedUserId: null, supplierId: null
     };
     this.resourceSearchTerm = '';
-    if (task.resourceType) {
-      this.newResource.resourceType = task.resourceType;
-      this.filteredResourceOptions = this.resourceOptions.filter(
-        u => (u.resourceType ?? '').toUpperCase() === (task.resourceType ?? '').toUpperCase()
-      );
-    } else {
-      this.filteredResourceOptions = [...this.resourceOptions];
-    }
+    // Pre-filter the resource picker by the task's resource type (same normalisation as the type dropdown)
+    this.filterResources();
     if (this.selectedTemplateScope === 'selected' && !task) {
       this.selectedTemplateScope = 'all';
     }
@@ -784,6 +804,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.selectedTask = null;
     this.taskResources = [];
     this.supplierOptions = [];
+    this.supplierOptionsLoaded = false;
     this.newDependency = { predecessorTaskId: null, dependencyType: 'FS', lagDays: 0 };
     this.newResource = {
       resourceType: '',
@@ -2247,9 +2268,21 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     });
   }
   loadSupplierOptions(taskId: number): void {
+    this.supplierOptionsLoaded = false;
+    // Ignore a late response for a task the user has already left (fast clicks between rows)
+    const isCurrentTask = () => this.selectedTask?.id === taskId;
     this.service.getTaskSupplierOptions(this.projectId, taskId).subscribe({
-      next: suppliers => this.supplierOptions = suppliers ?? [],
-      error: err => { console.error('Failed to load supplier options', err); this.supplierOptions = []; }
+      next: suppliers => {
+        if (!isCurrentTask()) return;
+        this.supplierOptions = suppliers ?? [];
+        this.supplierOptionsLoaded = true;
+      },
+      error: err => {
+        console.error('Failed to load supplier options', err);
+        if (!isCurrentTask()) return;
+        this.supplierOptions = [];
+        this.supplierOptionsLoaded = true;
+      }
     });
   }
   addResource(): void {
@@ -2281,7 +2314,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   getSupplierOptionsFor(resource: TaskResourceAssignment): { id: number; code: string | null; name: string; resourceTypeCodes: string[] }[] {
     const resourceType = (resource.resourceType ?? '').trim().toUpperCase();
     const linked = resourceType
-      ? this.supplierOptions.filter(supplier => supplier.resourceTypeCodes.some(code => code.toUpperCase() === resourceType))
+      ? this.supplierOptions.filter(supplier => supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === resourceType))
       : [];
     if (!resource.supplierId || linked.some(supplier => supplier.id === resource.supplierId)) {
       return linked;
@@ -2328,13 +2361,22 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const resourceType = (this.newSupplier.resourceType ?? '').trim().toUpperCase();
     if (!resourceType) return [];
     return this.supplierOptions.filter(supplier =>
-      supplier.resourceTypeCodes.some(code => code.toUpperCase() === resourceType));
+      supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === resourceType));
+  }
+  /** A resource type is chosen in the new-resource row but no internal resource has that type. */
+  get showNoResourceForTypeHint(): boolean {
+    const type = (this.newResource.resourceType ?? '').trim();
+    return this.resourceOptionsLoaded && !!type && type.toUpperCase() !== 'ALL' && this.filteredResourceOptions.length === 0;
+  }
+  /** A resource type is chosen in the new-supplier row but no active supplier is linked to it. */
+  get showNoSupplierForTypeHint(): boolean {
+    return this.supplierOptionsLoaded && !!(this.newSupplier.resourceType ?? '').trim() && this.getNewSupplierOptions().length === 0;
   }
   private supplierIsLinkedToResourceType(supplierId: number | null | undefined, resourceType: string | null | undefined): boolean {
     const normalizedType = (resourceType ?? '').trim().toUpperCase();
     if (!supplierId || !normalizedType) return false;
     return this.supplierOptions.some(supplier => supplier.id === supplierId
-      && supplier.resourceTypeCodes.some(code => code.toUpperCase() === normalizedType));
+      && supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === normalizedType));
   }
   removeResource(assignmentId?: number): void {
     if (!this.selectedTask || !assignmentId) return;
@@ -2360,11 +2402,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   loadResourceOptions(): void {
     this.service.getResourceUsers(this.projectId).subscribe({
       next: (users) => {
-        this.resourceOptions = users.map(u => ({ id: u.id, fullName: u.fullName, resourceType: u.resourceType || '', departmentCode: u.departmentCode || '' }));
-        this.filteredResourceOptions = [...this.resourceOptions];
+        this.resourceOptions = (users ?? []).map(u => ({ id: u.id, fullName: u.fullName, resourceType: (u.resourceType || '').trim(), departmentCode: u.departmentCode || '' }));
+        // Keep the type already chosen in an open panel (the list can arrive after the panel was opened)
+        this.filterResources();
         this.departmentCodes = [...new Set(this.resourceOptions.map(u => u.departmentCode).filter(d => !!d))].sort();
+        this.resourceOptionsLoaded = true;
       },
-      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; }
+      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; this.resourceOptionsLoaded = true; }
     });
   }
   onResourceSearchInput(): void {
@@ -3204,13 +3248,15 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     return task.id;
   }
 
-  get groupedResourceOptions(): { type: string; users: any[] }[] {
-    const groups = new Map<string, any[]>();
-    this.filteredResourceOptions.forEach(u => {
-      const key = u.resourceType || '—';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(u);
-    });
-    return Array.from(groups.entries()).map(([type, users]) => ({ type, users }));
+  get groupedResourceOptions(): { type: string; users: { id: number; fullName: string; departmentCode: string; resourceType: string }[] }[] {
+    return this._groupedResourceOptions;
+  }
+
+  trackResourceGroup(_: number, group: { type: string }): string {
+    return group.type;
+  }
+
+  trackOptionById(_: number, option: { id: number }): number {
+    return option.id;
   }
 }

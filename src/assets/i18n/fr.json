@@ -2963,7 +2963,9 @@
       "workingDays": "Jours ouvrés",
       "workingdaysHoursperdayHDay": "{{workingDays}} · {{hoursPerDay}} h/jour · Début {{startTime}}",
       "zoom": "Zoom :",
-      "noResourceType": "Sans type de ressource"
+      "noResourceType": "Sans type de ressource",
+      "noResourceForType": "-- Aucune ressource de ce type --",
+      "noSupplierForType": "-- Aucun fournisseur lié à ce type de ressource --"
     },
     "scheduleInit": {
       "additionalProjectNotes": "Notes complémentaires sur le projet",
