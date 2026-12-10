@@ -2,7 +2,22 @@
   display: block;
   height: 100%;
 }
-
+:host ::ng-deep .context-actions .tb-btn.add {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 140px;
+  height: 34px;
+  padding: 0 14px;
+  white-space: nowrap;
+  background: var(--pm-primary);
+  color: var(--pm-on-accent);
+  border: 1px solid var(--pm-primary);
+  border-radius: 8px;
+  cursor: pointer;
+}
 .cr-shell {
   --bg:var(--pm-bg); --surface:var(--pm-surface); --border:var(--pm-border); --border2:var(--pm-border-strong);
   --txt:var(--pm-text); --txt2:var(--pm-text-muted); --txt3:var(--pm-text-soft);
