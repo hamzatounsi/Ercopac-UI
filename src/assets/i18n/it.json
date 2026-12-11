@@ -2965,7 +2965,9 @@
       "zoom": "Zoom:",
       "noResourceType": "Senza tipo di risorsa",
       "noResourceForType": "-- Nessuna risorsa con questo tipo --",
-      "noSupplierForType": "-- Nessun fornitore collegato a questo tipo di risorsa --"
+      "noSupplierForType": "-- Nessun fornitore collegato a questo tipo di risorsa --",
+      "resourcesLoadFailed": "-- Impossibile caricare le risorse di questo progetto --",
+      "suppliersLoadFailed": "-- Impossibile caricare i fornitori di questa attività --"
     },
     "scheduleInit": {
       "additionalProjectNotes": "Note aggiuntive sul progetto",

@@ -277,6 +277,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   /** False while a picker list is being fetched, so the "nothing linked" hint is not shown during loading. */
   supplierOptionsLoaded = false;
   resourceOptionsLoaded = false;
+  /** The picker request was refused or failed: shown as an error, not as "no resource / supplier with this type". */
+  resourceOptionsLoadFailed = false;
+  supplierOptionsLoadFailed = false;
 
   newResource: TaskResourceAssignment = {
     resourceType: '',
@@ -2269,6 +2272,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   }
   loadSupplierOptions(taskId: number): void {
     this.supplierOptionsLoaded = false;
+    this.supplierOptionsLoadFailed = false;
     // Ignore a late response for a task the user has already left (fast clicks between rows)
     const isCurrentTask = () => this.selectedTask?.id === taskId;
     this.service.getTaskSupplierOptions(this.projectId, taskId).subscribe({
@@ -2276,12 +2280,14 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
         if (!isCurrentTask()) return;
         this.supplierOptions = suppliers ?? [];
         this.supplierOptionsLoaded = true;
+        this.supplierOptionsLoadFailed = false;
       },
       error: err => {
         console.error('Failed to load supplier options', err);
         if (!isCurrentTask()) return;
         this.supplierOptions = [];
         this.supplierOptionsLoaded = true;
+        this.supplierOptionsLoadFailed = true;
       }
     });
   }
@@ -2366,11 +2372,11 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   /** A resource type is chosen in the new-resource row but no internal resource has that type. */
   get showNoResourceForTypeHint(): boolean {
     const type = (this.newResource.resourceType ?? '').trim();
-    return this.resourceOptionsLoaded && !!type && type.toUpperCase() !== 'ALL' && this.filteredResourceOptions.length === 0;
+    return this.resourceOptionsLoaded && !this.resourceOptionsLoadFailed && !!type && type.toUpperCase() !== 'ALL' && this.filteredResourceOptions.length === 0;
   }
   /** A resource type is chosen in the new-supplier row but no active supplier is linked to it. */
   get showNoSupplierForTypeHint(): boolean {
-    return this.supplierOptionsLoaded && !!(this.newSupplier.resourceType ?? '').trim() && this.getNewSupplierOptions().length === 0;
+    return this.supplierOptionsLoaded && !this.supplierOptionsLoadFailed && !!(this.newSupplier.resourceType ?? '').trim() && this.getNewSupplierOptions().length === 0;
   }
   private supplierIsLinkedToResourceType(supplierId: number | null | undefined, resourceType: string | null | undefined): boolean {
     const normalizedType = (resourceType ?? '').trim().toUpperCase();
@@ -2407,8 +2413,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
         this.filterResources();
         this.departmentCodes = [...new Set(this.resourceOptions.map(u => u.departmentCode).filter(d => !!d))].sort();
         this.resourceOptionsLoaded = true;
+        this.resourceOptionsLoadFailed = false;
       },
-      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; this.resourceOptionsLoaded = true; }
+      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; this.resourceOptionsLoaded = true; this.resourceOptionsLoadFailed = true; }
     });
   }
   onResourceSearchInput(): void {

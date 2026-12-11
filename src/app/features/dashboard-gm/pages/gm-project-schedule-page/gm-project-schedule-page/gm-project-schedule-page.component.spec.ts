@@ -68,6 +68,14 @@ describe('GmProjectSchedulePageComponent resource and supplier pickers', () => {
       expect(comp.newResource.assignedUserId).toBeNull();
     });
 
+    it('reports a refused resource request as a load failure, not as "no resource with this type"', () => {
+      comp.resourceOptions = [];
+      comp.filteredResourceOptions = [];
+      comp.resourceOptionsLoadFailed = true;
+      comp.onNewResourceTypeChange('ELEC_ENG');
+      expect(comp.showNoResourceForTypeHint).toBeFalse();
+    });
+
     it('keeps the picked type when the resource list arrives later', () => {
       comp.resourceOptions = [];
       comp.filteredResourceOptions = [];
@@ -102,6 +110,13 @@ describe('GmProjectSchedulePageComponent resource and supplier pickers', () => {
       comp.supplierOptions = [];
       comp.supplierOptionsLoaded = false;
       comp.onNewSupplierResourceTypeChange('SW_ENG');
+      expect(comp.showNoSupplierForTypeHint).toBeFalse();
+    });
+
+    it('reports a refused supplier request as a load failure, not as "no supplier linked"', () => {
+      comp.supplierOptions = [];
+      comp.supplierOptionsLoadFailed = true;
+      comp.onNewSupplierResourceTypeChange('ELEC_ENG');
       expect(comp.showNoSupplierForTypeHint).toBeFalse();
     });
 

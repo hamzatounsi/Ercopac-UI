@@ -753,6 +753,7 @@
               <div>
                 <select class="sp-inline-select" [(ngModel)]="newResource.assignedUserId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onNewResourceUserChange($event)">
                   <option [ngValue]="null">{{ 'gm.schedule.selectResource' | translate }}</option>
+                  <option *ngIf="resourceOptionsLoadFailed" class="sp-option-hint" disabled>{{ 'gm.schedule.resourcesLoadFailed' | translate }}</option>
                   <option *ngIf="showNoResourceForTypeHint" class="sp-option-hint" disabled>{{ 'gm.schedule.noResourceForType' | translate }}</option>
                   <!-- Grouped by the resource's configured resource type (single source of truth); suppliers are listed in the supplier row only -->
                   <optgroup *ngFor="let group of groupedResourceOptions; trackBy: trackResourceGroup" [label]="group.type || ('gm.schedule.noResourceType' | translate)">
@@ -781,6 +782,7 @@
               <div>
                 <select class="sp-inline-select" [(ngModel)]="newSupplier.supplierId" [ngModelOptions]="{ standalone: true }" [disabled]="!newSupplier.resourceType">
                   <option [ngValue]="null">{{ newSupplier.resourceType ? ('gm.schedule.selectSupplier' | translate) : ('gm.schedule.selectResourceTypeFirst' | translate) }}</option>
+                  <option *ngIf="supplierOptionsLoadFailed" class="sp-option-hint" disabled>{{ 'gm.schedule.suppliersLoadFailed' | translate }}</option>
                   <option *ngIf="showNoSupplierForTypeHint" class="sp-option-hint" disabled>{{ 'gm.schedule.noSupplierForType' | translate }}</option>
                   <option *ngFor="let supplier of getNewSupplierOptions(); trackBy: trackOptionById" [ngValue]="supplier.id">{{ supplierLabel(supplier) }}</option>
                 </select>
