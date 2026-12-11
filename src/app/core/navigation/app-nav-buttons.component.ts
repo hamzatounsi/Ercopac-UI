@@ -4,23 +4,22 @@ import { TranslateModule } from '@ngx-translate/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-/**
- * Navigation buttons shown in the header of every application (Projectum, Command Center, CRM, Ticketing,
- * My Department, Employee):
- * - "Workspaces" always goes back to the workspace page (application tiles);
- * - "Back" is shown on every page except the application's main page(s) and returns to the previous page,
- *   or to the main page when the page was opened directly (no previous page in the app).
- */
 @Component({
   selector: 'app-nav-buttons',
   standalone: true,
   imports: [NgIf, TranslateModule],
   template: `
-    <button *ngIf="!isHome" type="button" class="nav-btn" (click)="back()" [title]="'common.backToPrevious' | translate" [attr.aria-label]="'common.back' | translate">
-      <span class="material-symbols-outlined nav-flip" aria-hidden="true">arrow_back</span><span class="nav-label">{{ 'common.back' | translate }}</span>
+    <button *ngIf="showBack && !isHome" type="button" class="nav-btn" (click)="back()"
+            [title]="backLabel === 'Portfolio' ? 'common.backToWorkspace' : 'common.backToPrevious' | translate"
+            [attr.aria-label]="backLabel">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ backIcon }}</span>
+      <span class="nav-label">{{ backLabel }}</span>
     </button>
-    <button type="button" class="nav-btn" (click)="workspace()" [title]="'common.backToWorkspace' | translate" [attr.aria-label]="'common.workspaces' | translate">
-      <span class="material-symbols-outlined" aria-hidden="true">apps</span><span class="nav-label">{{ 'common.workspaces' | translate }}</span>
+    <button *ngIf="showWorkspaces" type="button" class="nav-btn" (click)="workspace()"
+            [title]="'common.backToWorkspace' | translate"
+            [attr.aria-label]="'common.workspaces' | translate">
+      <span class="material-symbols-outlined" aria-hidden="true">apps</span>
+      <span class="nav-label">{{ 'common.workspaces' | translate }}</span>
     </button>
   `,
   styles: [`
@@ -30,12 +29,17 @@ import { Subscription } from 'rxjs';
     .nav-btn:hover { background:var(--pm-surface-muted); border-color:var(--pm-border-strong); color:var(--pm-text); }
     @media (max-width: 640px) { :host { gap:6px; } .nav-btn { width:34px; padding:0; justify-content:center; } .nav-label { display:none; } }
     .nav-btn .material-symbols-outlined { font-size:17px; }
-    :host-context([dir="rtl"]) .nav-flip { transform:scaleX(-1); }
   `]
 })
 export class AppNavButtonsComponent implements OnInit, OnDestroy {
-  /** Main page(s) of the application; the first one is where "Back" goes when there is no previous page. */
   @Input() homes: string[] = [];
+  @Input() showBack = true;
+  @Input() showWorkspaces = true;
+
+  // ✅ NOUVEAUX INPUTS
+  @Input() backLabel = 'Back';              // Texte du bouton ("Back" ou "Portfolio")
+  @Input() backIcon = 'arrow_back';         // Icône Material Symbols
+  @Input() backTo: string | null = null;    // Route forcée (si null → comportement historique)
 
   isHome = false;
   private sub?: Subscription;
@@ -54,7 +58,13 @@ export class AppNavButtonsComponent implements OnInit, OnDestroy {
   }
 
   back(): void {
-    // The router numbers its navigations: 1 means this page was opened directly (no previous page in the app)
+    // ✅ Si backTo est défini → navigation directe vers cette route
+    if (this.backTo) {
+      void this.router.navigateByUrl(this.backTo);
+      return;
+    }
+
+    // Comportement original : retour historique ou fallback vers homes[0]
     const navigationId = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
     if (navigationId > 1) {
       this.location.back();
