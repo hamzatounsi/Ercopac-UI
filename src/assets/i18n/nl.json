@@ -2963,7 +2963,11 @@
       "workingDays": "Werkdagen",
       "workingdaysHoursperdayHDay": "{{workingDays}} · {{hoursPerDay}} u/dag · Start {{startTime}}",
       "zoom": "Zoom:",
-      "noResourceType": "No resource type"
+      "noResourceType": "No resource type",
+      "noResourceForType": "-- Geen resource met dit type --",
+      "noSupplierForType": "-- Geen leverancier gekoppeld aan dit resourcetype --",
+      "resourcesLoadFailed": "-- Resources voor dit project konden niet worden geladen --",
+      "suppliersLoadFailed": "-- Leveranciers voor deze taak konden niet worden geladen --"
     },
     "scheduleInit": {
       "additionalProjectNotes": "Aanvullende projectnotities",

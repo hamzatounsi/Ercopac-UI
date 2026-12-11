@@ -2979,7 +2979,11 @@
       "workingDays": "Working days",
       "workingdaysHoursperdayHDay": "{{workingDays}} · {{hoursPerDay}}h/day · Start {{startTime}}",
       "zoom": "Zoom:",
-      "noResourceType": "No resource type"
+      "noResourceType": "No resource type",
+      "noResourceForType": "-- No resource with this type --",
+      "noSupplierForType": "-- No supplier linked to this resource type --",
+      "resourcesLoadFailed": "-- Could not load resources for this project --",
+      "suppliersLoadFailed": "-- Could not load suppliers for this task --"
     },
     "scheduleInit": {
       "additionalProjectNotes": "Additional project notes",
