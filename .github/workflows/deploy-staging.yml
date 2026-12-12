@@ -10,17 +10,23 @@ permissions:
   contents: read
 
 concurrency:
+
   group: projectum-frontend-staging
+
+
   cancel-in-progress: false
 
 jobs:
   deploy:
+
     name: Deploy Frontend
+
     if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     environment: staging
 
     steps:
+
       - name: Configure staging SSH
         env:
           SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
