@@ -1,0 +1,128 @@
+.hdr-bell-wrap {
+  position: relative;
+  margin-right: 12px;
+}
+
+.hdr-bell-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--pm-border-strong);
+  background: var(--pm-surface);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hdr-bell-btn:hover {
+  border-color: var(--pm-primary);
+}
+
+.hdr-bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pm-danger);
+  color: var(--pm-on-accent);
+  font-size: 9px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hdr-bell-drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 32px));
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-strong);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, .16);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.hdr-bell-hdr {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--pm-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.hdr-bell-mark-all {
+  border: none;
+  background: transparent;
+  color: var(--pm-primary-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hdr-bell-body {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.hdr-bell-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--pm-text-muted);
+  font-size: 12px;
+}
+
+.hdr-bell-item {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--pm-border);
+  cursor: pointer;
+}
+
+.hdr-bell-item:hover {
+  background: var(--pm-surface-muted);
+}
+
+.hdr-bell-item.unread {
+  background: var(--pm-primary-soft);
+}
+
+.hdr-bell-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.hdr-bell-item-title {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.hdr-bell-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pm-primary);
+  flex-shrink: 0;
+}
+
+.hdr-bell-item-msg {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--pm-text-muted);
+}
+
+.hdr-bell-item-time {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--pm-text-soft);
+}

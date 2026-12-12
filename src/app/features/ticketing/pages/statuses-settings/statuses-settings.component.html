@@ -1,26 +1,125 @@
-<div>
-  <h2 class="text-2xl font-bold mb-2 text-gray-800">Ticket statuses</h2>
-  <p class="text-gray-600 mb-6">The lifecycle stages a ticket passes through.</p>
+<div class="set-head">
+  <div>
+    <h2>{{ 'ticketing.statuses.ticketStatuses' | translate }}</h2>
+    <p>{{ 'ticketing.statusesAdmin.subtitle' | translate }}</p>
+  </div>
+  <button type="button" class="primary small" *ngIf="isLead && !loading" (click)="add()" [disabled]="saving">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span> {{ 'ticketing.statusesAdmin.add' | translate }}
+  </button>
+</div>
+<p class="readonly-note" *ngIf="!isLead">{{ 'ticketing.statuses.onlySupportLeadsCan' | translate }}</p>
 
-  <div class="bg-white rounded-lg shadow overflow-hidden">
-    <div *ngFor="let status of statuses; let i = index" 
-         class="flex items-center justify-between p-4 border-b last:border-b-0 hover:bg-gray-50">
-      <div class="flex items-center gap-4">
-        <span class="text-gray-400 font-medium w-8">{{ i + 1 }}.</span>
-        <span class="px-3 py-1 rounded-full text-sm font-medium" [ngClass]="getStatusBadgeClass(status.status)">
-          {{ status.label }}
-        </span>
-        <span class="text-gray-600">{{ status.description }}</span>
+<div class="state" *ngIf="loading">{{ 'ticketing.statuses.loadingStatuses' | translate }}</div>
+<div class="load-error" *ngIf="!loading && error">{{ error }} <button class="ghost small" (click)="load()">{{ 'common.retry' | translate }}</button></div>
+
+<div class="empty" *ngIf="!loading && !error && !rows.length">
+  <span class="material-symbols-outlined" aria-hidden="true">label_off</span>
+  <p>{{ 'ticketing.statusesAdmin.empty' | translate }}</p>
+  <button type="button" class="primary small" *ngIf="isLead" (click)="add()">{{ 'ticketing.statusesAdmin.addFirst' | translate }}</button>
+</div>
+
+<div class="table-wrap" *ngIf="!loading && rows.length">
+  <table class="status-table">
+    <thead>
+      <tr>
+        <th *ngIf="isLead" class="order-col"><span class="sr">{{ 'ticketing.statusesAdmin.order' | translate }}</span></th>
+        <th>{{ 'common.name' | translate }}</th>
+        <th>{{ 'common.description' | translate }}</th>
+        <th>{{ 'ticketing.statusesAdmin.type' | translate }}</th>
+        <th>{{ 'ticketing.categoriesSettings.tickets' | translate }}</th>
+        <th>{{ 'ticketing.statusesAdmin.active' | translate }}</th>
+        <th *ngIf="isLead"><span class="sr">{{ 'common.actions' | translate }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let s of rows; let i = index; let last = last" [class.inactive]="!s.active">
+        <td *ngIf="isLead" class="order-col">
+          <button type="button" class="icon-btn" (click)="move(i, -1)" [disabled]="i === 0 || saving" [attr.aria-label]="'ticketing.statusesAdmin.moveUp' | translate"><span class="material-symbols-outlined">arrow_upward</span></button>
+          <button type="button" class="icon-btn" (click)="move(i, 1)" [disabled]="last || saving" [attr.aria-label]="'ticketing.statusesAdmin.moveDown' | translate"><span class="material-symbols-outlined">arrow_downward</span></button>
+        </td>
+        <td>
+          <app-ticket-status-badge [status]="s"></app-ticket-status-badge>
+          <span class="tag default" *ngIf="s.isDefault">{{ 'ticketing.statusesAdmin.default' | translate }}</span>
+        </td>
+        <td class="muted">{{ s.description || '—' }}</td>
+        <td><span class="tag" [class.closed]="s.isClosed">{{ (s.isClosed ? 'ticketing.statusesAdmin.closedType' : 'ticketing.statusesAdmin.openType') | translate }}</span></td>
+        <td>{{ s.ticketCount }}</td>
+        <td>
+          <label class="switch" [title]="(s.isDefault ? 'ticketing.statusesAdmin.defaultMustBeActive' : '') | translate">
+            <input type="checkbox" [checked]="s.active" (change)="toggleActive(s)" [disabled]="!isLead || saving || (s.isDefault && s.active)"
+                   [attr.aria-label]="'ticketing.statusesAdmin.active' | translate">
+            <span></span>
+          </label>
+        </td>
+        <td *ngIf="isLead" class="actions">
+          <button type="button" class="ghost small" *ngIf="!s.isDefault && !s.isClosed && s.active" (click)="makeDefault(s)" [disabled]="saving">{{ 'ticketing.statusesAdmin.makeDefault' | translate }}</button>
+          <button type="button" class="ghost small" (click)="edit(s)" [disabled]="saving">{{ 'common.edit' | translate }}</button>
+          <button type="button" class="ghost small danger-text" (click)="remove(s)" [disabled]="saving || s.isDefault"
+                  [title]="(s.isDefault ? 'ticketing.statusesAdmin.defaultCannotBeDeleted' : '') | translate">{{ 'common.delete' | translate }}</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Add / edit dialog -->
+<div class="modal-backdrop" *ngIf="draft" (click)="closeDraft()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="status-dialog-title" (click)="$event.stopPropagation()" (ngSubmit)="save()" (keydown.escape)="closeDraft()">
+    <h3 id="status-dialog-title">{{ (draft.id ? 'ticketing.statusesAdmin.editTitle' : 'ticketing.statusesAdmin.addTitle') | translate }}</h3>
+    <div class="preview-row"><app-ticket-status-badge [status]="preview"></app-ticket-status-badge></div>
+
+    <label class="field">{{ 'common.name' | translate }} *
+      <input class="input" name="name" [(ngModel)]="draft.name" maxlength="60" required autofocus [class.invalid]="submitted && nameError">
+      <span class="field-error" *ngIf="submitted && nameError">{{ nameError | translate }}</span>
+    </label>
+    <label class="field">{{ 'common.description' | translate }}
+      <textarea class="textarea" name="description" [(ngModel)]="draft.description" maxlength="300" rows="2"></textarea>
+    </label>
+
+    <div class="field">
+      <span>{{ 'ticketing.statuses.colour' | translate }}</span>
+      <div class="swatches" role="radiogroup" [attr.aria-label]="'ticketing.statuses.colour' | translate">
+        <button type="button" *ngFor="let c of palette" class="swatch" [ngClass]="'c-' + c" [class.on]="draft.color === c" (click)="draft.color = c"
+                role="radio" [attr.aria-checked]="draft.color === c" [attr.aria-label]="'ticketing.statusesAdmin.colors.' + c | translate"></button>
+        <label class="swatch custom" [class.on]="!isPalette(draft.color)" [style.background]="isPalette(draft.color) ? null : draft.color" [title]="'ticketing.statusesAdmin.customColor' | translate">
+          <span class="material-symbols-outlined" aria-hidden="true">palette</span>
+          <input type="color" name="customColor" [ngModel]="customColor" (ngModelChange)="draft.color = $event" [attr.aria-label]="'ticketing.statusesAdmin.customColor' | translate">
+        </label>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="px-3 py-1 rounded-full text-sm"
-              [ngClass]="status.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
-          {{ status.active ? 'Active' : 'Inactive' }}
-        </span>
-        <button (click)="editStatus(status)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-          Edit
-        </button>
-      </div>
+    </div>
+
+    <label class="check"><input type="checkbox" name="isClosed" [(ngModel)]="draft.isClosed" [disabled]="draft.isDefault">
+      <span><b>{{ 'ticketing.statusesAdmin.closedFlag' | translate }}</b><small>{{ 'ticketing.statusesAdmin.closedHelp' | translate }}</small></span></label>
+    <label class="check"><input type="checkbox" name="isDefault" [(ngModel)]="draft.isDefault" [disabled]="draft.isClosed || editingDefault">
+      <span><b>{{ 'ticketing.statusesAdmin.defaultFlag' | translate }}</b><small>{{ (editingDefault ? 'ticketing.statusesAdmin.defaultLocked' : 'ticketing.statusesAdmin.defaultHelp') | translate }}</small></span></label>
+    <label class="check"><input type="checkbox" name="active" [(ngModel)]="draft.active" [disabled]="draft.isDefault">
+      <span><b>{{ 'ticketing.statusesAdmin.active' | translate }}</b><small>{{ 'ticketing.statusesAdmin.activeHelp' | translate }}</small></span></label>
+
+    <p class="field-error" *ngIf="draftError">{{ draftError }}</p>
+    <div class="set-actions">
+      <button type="button" class="ghost" (click)="closeDraft()" [disabled]="saving">{{ 'common.cancel' | translate }}</button>
+      <button type="submit" class="primary" [disabled]="saving">{{ saving ? ('ticketing.statuses.saving' | translate) : ('common.save' | translate) }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Delete a status used by tickets: move them or deactivate instead -->
+<div class="modal-backdrop" *ngIf="removing" (click)="removing = null">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="status-delete-title" (click)="$event.stopPropagation()" (keydown.escape)="removing = null">
+    <h3 id="status-delete-title">{{ 'ticketing.statusesAdmin.inUseTitle' | translate: { name: removing.status.name } }}</h3>
+    <p>{{ 'ticketing.statusesAdmin.inUseText' | translate: { count: removing.ticketCount, name: removing.status.name } }}</p>
+    <label class="field" *ngIf="reassignTargets.length">{{ 'ticketing.statusesAdmin.moveTicketsTo' | translate }}
+      <select class="select" [(ngModel)]="removing.reassignTo" name="reassignTo">
+        <option *ngFor="let t of reassignTargets" [ngValue]="t.id">{{ t.name }}</option>
+      </select>
+    </label>
+    <p class="muted" *ngIf="!reassignTargets.length">{{ 'ticketing.statusesAdmin.noTarget' | translate }}</p>
+    <div class="set-actions">
+      <button type="button" class="ghost" (click)="removing = null" [disabled]="saving">{{ 'common.cancel' | translate }}</button>
+      <button type="button" class="ghost" *ngIf="removing.status.active" (click)="deactivateInstead()" [disabled]="saving">{{ 'ticketing.statusesAdmin.deactivateInstead' | translate }}</button>
+      <button type="button" class="primary danger" (click)="confirmReassign()" [disabled]="saving || !removing.reassignTo">{{ 'ticketing.statusesAdmin.moveAndDelete' | translate }}</button>
     </div>
   </div>
 </div>
+
+<div class="toast" *ngIf="notice" [class.error-toast]="noticeError" role="status" aria-live="polite">{{ notice }}</div>

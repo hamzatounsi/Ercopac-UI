@@ -13,7 +13,9 @@ import { HealthStatus } from '../../../models/health-status.model';
 import { ResourceListItem } from '../../../models/resource-list-item.model';
 import { GmProjectTemplateService } from '../../../services/gm-project-template.service';
 import { GmAiAssistantService } from '../../../services/gm-ai-assistant.service';
+import { AiPdfExportService } from '../../../services/ai-pdf-export.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { I18nService } from 'src/app/core/i18n/i18n.service';
 
 type SortColumn =
   | 'code'
@@ -75,6 +77,9 @@ export class GmProjectumPageComponent implements OnInit {
   aiAnswer = '';
   aiLoading = false;
   aiError = '';
+  aiGeneratePdf = false;
+  aiLastQuestion = '';
+  aiResultProjectName = '';
 
   // TEAM MODAL
   teamModalOpen = false;
@@ -148,12 +153,13 @@ export class GmProjectumPageComponent implements OnInit {
   aiOpen = false;
   aiNotification = '';
 
-  constructor(
+  constructor(private readonly i18n: I18nService, 
     private gmDashboardService: GmDashboardService,
     private gmResourceService: GmResourceService,
     private router: Router,
     private gmProjectTemplateService: GmProjectTemplateService,
     private aiService: GmAiAssistantService,
+    private aiPdf: AiPdfExportService,
     private authService: AuthService
   ) {}
 
@@ -209,13 +215,13 @@ export class GmProjectumPageComponent implements OnInit {
             this.loading = false;
           },
           error: () => {
-            this.error = 'Failed to load portfolio KPIs.';
+            this.error = this.i18n.t('gm.projectum.failedLoadPortfolioKpis');
             this.loading = false;
           }
         });
       },
       error: () => {
-        this.error = 'Failed to load projects.';
+        this.error = this.i18n.t('gm.projectum.failedLoadProjects');
         this.loading = false;
       }
     });
@@ -224,7 +230,7 @@ export class GmProjectumPageComponent implements OnInit {
   private loadFormOptions(): void {
     this.gmDashboardService.getProjectFormOptions().subscribe({
       next: options => this.formOptions = options,
-      error: () => this.error = 'Could not load project form options.'
+      error: () => this.error = this.i18n.t('gm.projectum.couldNotLoadFormOptions')
     });
   }
 
@@ -298,14 +304,15 @@ export class GmProjectumPageComponent implements OnInit {
   }
 
   askAi(question?: string): void {
+    if (this.aiLoading) return;
     const project = this.selectedProject;
 
     if (!project?.id) {
-      this.aiError = 'Please select a project first.';
+      this.aiError = this.i18n.t('gm.projectum.pleaseSelectProjectFirst');
       return;
     }
 
-    const finalQuestion = question || this.aiQuestion;
+    const finalQuestion = (question || this.aiQuestion).trim();
 
     if (!finalQuestion.trim()) {
       return;
@@ -314,19 +321,30 @@ export class GmProjectumPageComponent implements OnInit {
     this.aiLoading = true;
     this.aiError = '';
     this.aiAnswer = '';
+    this.aiLastQuestion = finalQuestion;
+    this.aiResultProjectName = project.name || project.code || 'Project';
 
-    this.aiService.askProjectAssistant(project.id, finalQuestion).subscribe({
-      next: (res) => {
-        this.aiAnswer = res.answer;
+    this.aiService.streamProjectAssistant(project.id, finalQuestion).subscribe({
+      next: (answer) => { this.aiAnswer = answer; },
+      complete: () => {
         this.aiLoading = false;
-        this.notifyAiFinished('AI analysis finished.');
+        if (!this.aiAnswer.trim()) this.aiError = this.i18n.t('gm.projectum.assistantReturnedEmptyAnswer');
+        if (this.aiAnswer.trim() && this.aiGeneratePdf) this.downloadAiPdf();
+        this.notifyAiFinished(this.i18n.t('gm.projectum.aiAnalysisFinished'));
       },
-      error: () => {
-        this.aiError = 'AI assistant is currently unavailable.';
+      error: (err) => {
+        this.aiError = err?.message || this.i18n.t('gm.projectum.aiUnavailable');
         this.aiLoading = false;
-        this.notifyAiFinished('AI analysis failed.');
+        this.notifyAiFinished(this.i18n.t('gm.projectum.aiAnalysisFailed'));
       }
     });
+  }
+
+  downloadAiPdf(): void {
+    if (this.aiResultProjectName && this.aiAnswer.trim()) {
+      void this.aiPdf.download(this.aiResultProjectName, this.aiLastQuestion, this.aiAnswer)
+        .catch(() => { this.aiError = this.i18n.t('gm.projectum.answerReadyButPdf'); });
+    }
   }
 
 
@@ -390,7 +408,7 @@ private notifyAiFinished(message: string): void {
         this.loading = false;
       },
       error: () => {
-        this.error = 'Failed to load selected project KPIs.';
+        this.error = this.i18n.t('gm.projectum.failedLoadSelectedProject');
         this.loading = false;
       }
     });
@@ -404,7 +422,7 @@ private notifyAiFinished(message: string): void {
 
   openProject(projectId?: number | null): void {
     if (projectId == null) {
-      this.error = 'This project has no valid id.';
+      this.error = this.i18n.t('gm.projectum.projectHasNoValid');
       return;
     }
 
@@ -440,7 +458,7 @@ private notifyAiFinished(message: string): void {
     event?.stopPropagation();
 
     if (project.id == null) {
-      this.error = 'This project cannot be edited because its id is missing.';
+      this.error = this.i18n.t('gm.projectum.projectCannotEditedBecause');
       return;
     }
 
@@ -482,7 +500,7 @@ private notifyAiFinished(message: string): void {
 
   saveProject(): void {
     if (!this.projectForm.name?.trim() || !this.projectForm.code?.trim() || !this.projectForm.categoryId) {
-      this.error = 'Project name, project code, and category are required.';
+      this.error = this.i18n.t('gm.projectum.projectNameProjectCode');
       return;
     }
 
@@ -501,8 +519,8 @@ private notifyAiFinished(message: string): void {
       },
       error: () => {
         this.error = this.editingProjectId
-          ? 'Failed to update project.'
-          : 'Failed to create project.';
+          ? this.i18n.t('gm.projectum.failedUpdateProject')
+          : this.i18n.t('gm.projectum.failedCreateProject');
         this.saving = false;
       }
     });
@@ -518,7 +536,7 @@ private notifyAiFinished(message: string): void {
     this.gmDashboardService.archiveProject(project.id).subscribe({
       next: () => this.loadInitialData(),
       error: () => {
-        this.error = 'Failed to archive project.';
+        this.error = this.i18n.t('gm.projectum.failedArchiveProject');
       }
     });
   }
@@ -701,15 +719,15 @@ private average(values: number[]): number {
   getRiskLabel(project: ProjectDashboardRow): string {
     const risk = (project.riskLevel || '').toUpperCase();
 
-    if (risk === 'HIGH') return 'High';
-    if (risk === 'MEDIUM') return 'Medium';
-    return 'Low';
+    if (risk === 'HIGH') return this.i18n.t('gm.projectum.riskLabel.high');
+    if (risk === 'MEDIUM') return this.i18n.t('gm.projectum.riskLabel.medium');
+    return this.i18n.t('gm.projectum.riskLabel.low');
   }
 
   getRiskClass(project: ProjectDashboardRow): string {
-    const risk = this.getRiskLabel(project);
-    if (risk === 'High') return 'risk-high';
-    if (risk === 'Medium') return 'risk-med';
+    const risk = (project.riskLevel || '').toUpperCase();
+    if (risk === 'HIGH') return 'risk-high';
+    if (risk === 'MEDIUM') return 'risk-med';
     return 'risk-low';
   }
 
@@ -752,13 +770,13 @@ private average(values: number[]): number {
   }
 
   get activeKpiTitle(): string {
-    return 'Portfolio KPIs';
+    return this.i18n.t('gm.projectum.portfolioKpis');
   }
 
   get activeKpiSubtitle(): string {
     return this.selectedProject
-      ? `Filtered: ${this.selectedProject.name}`
-      : `All Projects · ${this.filteredProjects.length} projects`;
+      ? this.i18n.t('gm.projectum.filteredProject', { name: this.selectedProject.name })
+      : this.i18n.t('gm.projectum.allProjectsCount', { count: this.filteredProjects.length });
   }
 
   get scheduleAverageProgress(): number {
@@ -878,9 +896,7 @@ private average(values: number[]): number {
   applyStandardTemplate(projectId: number, event?: MouseEvent): void {
     event?.stopPropagation();
 
-    const confirmed = window.confirm(
-      'Apply the standard template to this project? Existing schedule tasks will be replaced.'
-    );
+    const confirmed = window.confirm(this.i18n.t('gm.projectum.applyStandardTemplateProject'));
 
     if (!confirmed) {
       return;
@@ -888,11 +904,11 @@ private average(values: number[]): number {
 
     this.gmProjectTemplateService.applyStandardTemplate(projectId).subscribe({
       next: (res) => {
-        alert(`Standard template applied successfully.\nTasks created: ${res.tasksCreated}\nDependencies created: ${res.dependenciesCreated}`);
+        alert(this.i18n.t('gm.projectum.standardTemplateAppliedSuccessfully', { tasksCreated: res.tasksCreated, dependenciesCreated: res.dependenciesCreated }));
       },
       error: (err) => {
         console.error('Failed to apply standard template', err);
-        alert('Failed to apply standard template.');
+        alert(this.i18n.t('gm.projectum.failedApplyStandardTemplate'));
       }
     });
   }

@@ -1,70 +1,134 @@
 <div class="launcher-page">
-  <header class="launcher-topbar">
-    <a class="launcher-brand" routerLink="/" aria-label="Projectum home">projectum</a>
+  <section class="landing-hero" aria-labelledby="workspaceTitle">
+    <header class="landing-nav">
+      <a class="landing-logo" routerLink="/" [attr.aria-label]="'login.projectumHome' | translate">
+        <img src="assets/branding/projectum-logo.png" alt="" />
+        <span>projectum</span>
+      </a>
+      <nav class="landing-links" [attr.aria-label]="'login.primaryNavigation' | translate">
+        <a href="#applications">{{ 'login.apps' | translate }}</a><a href="#industries">{{ 'login.industries' | translate }}</a><a href="#community">{{ 'login.community' | translate }}</a><a href="#prices">{{ 'login.prices' | translate }}</a><a href="#help">{{ 'login.help' | translate }}</a>
+      </nav>
+      <div class="landing-actions">
+        <button class="landing-register" type="button" (click)="selectedApp = 'Register'">{{ 'login.register' | translate }}</button>
+        <button class="landing-login" type="button" (click)="selectApp('Projectum')">{{ 'login.login' | translate }}</button>
+      </div>
+    </header>
 
-    <nav class="launcher-nav" aria-label="Primary navigation">
-      <a href="#applications">Apps</a>
-      <a routerLink="/">Industries</a>
-      <a routerLink="/">Community</a>
-      <a routerLink="/">Prices</a>
-      <a routerLink="/">Help</a>
-    </nav>
-
-    <div class="launcher-actions">
-      <button class="launcher-action-link" type="button" (click)="selectedApp = 'Register'">Register</button>
-      <button class="launcher-login-button" type="button" (click)="selectedApp = 'Projectum'">Login</button>
+    <div class="ambient-art" aria-hidden="true">
+      <span class="ambient-grid"></span><span class="ambient-glow glow-one"></span><span class="ambient-glow glow-two"></span>
+      <span class="ambient-ring ring-one"></span><span class="ambient-ring ring-two"></span><span class="ambient-line line-one"></span><span class="ambient-line line-two"></span>
     </div>
-  </header>
+
+    <div class="landing-content">
+      <p class="landing-eyebrow">{{ 'login.projectumWorkspace' | translate }}</p>
+      <h1 id="workspaceTitle"><span class="landing-all">{{ 'login.hero.all' | translate }}</span> {{ 'login.hero.around' | translate }} <span class="landing-project">{{ 'login.hero.project' | translate }}</span></h1>
+      <p class="landing-subtitle">{{ 'login.simpleEfficientEnterpriseReady' | translate }}</p>
+      <div class="landing-cta">
+        <button class="landing-primary" type="button" (click)="selectApp('Projectum')">{{ 'login.enterProjectumWorkspace' | translate }} <span class="rtl-mirror" aria-hidden="true">&rarr;</span></button>
+        <a class="landing-secondary" href="#applications">{{ 'login.learnMore' | translate }}</a>
+      </div>
+    </div>
+    <a class="landing-scroll-cue" href="#applications" [attr.aria-label]="'login.scrollProjectumApplications' | translate"><span class="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span></a>
+  </section>
 
   <main>
-    <section class="launcher-hero" aria-labelledby="workspaceTitle">
-      <p class="launcher-eyebrow">Projectum workspace</p>
-      <h1 id="workspaceTitle">All around <span class="launcher-title-accent">project</span></h1>
-      <p class="launcher-subtitle">Simple, efficient and enterprise-ready!</p>
-    </section>
-
-    <section id="applications" class="launcher-stage" aria-label="Projectum application preview">
+    <section id="applications" class="launcher-stage" aria-labelledby="applicationsTitle">
+      <div class="applications-heading">
+        <p>{{ 'login.projectumEcosystem' | translate }}</p><h2 id="applicationsTitle">{{ 'login.exploreOurApplications' | translate }}</h2><span>{{ 'login.selectApplicationSign' | translate }}</span>
+      </div>
       <div class="launcher-app-grid" *ngIf="landingPreviewApps.length; else noApps">
         <button
           class="launcher-app-card"
           type="button"
           *ngFor="let app of landingPreviewApps"
           (click)="selectApp(app.selectedApp)"
-          [attr.aria-label]="'Sign in to access ' + app.name"
-          [attr.title]="app.description"
+          [attr.aria-label]="'login.signInTo' | translate: { name: ('login.catalog.' + app.key + '.name' | translate) }"
+          [attr.title]="'login.catalog.' + app.key + '.description' | translate"
         >
           <span class="launcher-icon-tile" aria-hidden="true">
             <span class="material-symbols-outlined">{{ app.icon }}</span>
           </span>
-          <span class="launcher-app-name">{{ app.name }}</span>
-          <span class="sr-only">{{ app.enabled ? 'Available' : 'Unavailable' }}. {{ app.description }}</span>
+          <span class="launcher-app-name">{{ 'login.catalog.' + app.key + '.name' | translate }}</span>
+          <span class="sr-only">{{ app.enabled ? ('login.available' | translate) : ('login.unavailable' | translate) }}. {{ 'login.catalog.' + app.key + '.description' | translate }}</span>
         </button>
       </div>
 
       <ng-template #noApps>
         <div class="launcher-empty-state">
-          <strong>No applications available</strong>
-          <p>Your workspace has no visible modules yet. Contact your administrator.</p>
+          <strong>{{ 'login.noApplicationsAvailable' | translate }}</strong>
+          <p>{{ 'login.workspaceHasNoVisible' | translate }}</p>
         </div>
       </ng-template>
+    </section>
+
+    <section id="industries" class="info-section industries-section" aria-labelledby="industriesTitle">
+      <div class="section-copy">
+        <span class="section-kicker">{{ 'login.builtComplexDelivery' | translate }}</span>
+        <h2 id="industriesTitle">{{ 'login.oneWorkspaceAcrossEvery' | translate }}</h2>
+        <p>{{ 'login.projectumGivesTeamsShared' | translate }}</p>
+      </div>
+      <div class="industry-grid">
+        <article><span class="material-symbols-outlined">precision_manufacturing</span><h3>{{ 'login.manufacturing' | translate }}</h3><p>{{ 'login.coordinateProgramsCapacityMilestones' | translate }}</p></article>
+        <article><span class="material-symbols-outlined">engineering</span><h3>{{ 'login.engineering' | translate }}</h3><p>{{ 'login.connectSchedulesTechnicalTeams' | translate }}</p></article>
+        <article><span class="material-symbols-outlined">corporate_fare</span><h3>{{ 'login.professionalServices' | translate }}</h3><p>{{ 'login.deliverClientProjectsClear' | translate }}</p></article>
+      </div>
+    </section>
+
+    <section id="community" class="info-section community-section" aria-labelledby="communityTitle">
+      <div class="community-panel">
+        <div class="section-copy">
+          <span class="section-kicker">{{ 'login.workBetterTogether' | translate }}</span>
+          <h2 id="communityTitle">{{ 'login.connectedProjectCommunity' | translate }}</h2>
+          <p>{{ 'login.giveManagersDepartmentsEmployees' | translate }}</p>
+        </div>
+        <div class="community-points">
+          <div><strong>{{ 'login.sharedClarity' | translate }}</strong><span>{{ 'login.oneReliableSourceProject' | translate }}</span></div>
+          <div><strong>{{ 'login.roleAwareAccess' | translate }}</strong><span>{{ 'login.everyPersonSeesOnly' | translate }}</span></div>
+          <div><strong>{{ 'login.betterHandoffs' | translate }}</strong><span>{{ 'login.keepCommercialDeliverySupport' | translate }}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="prices" class="info-section pricing-section" aria-labelledby="pricesTitle">
+      <div class="section-copy centered">
+        <span class="section-kicker">{{ 'login.flexibleDesign' | translate }}</span>
+        <h2 id="pricesTitle">{{ 'login.planThatGrowsOrganisation' | translate }}</h2>
+        <p>{{ 'login.startWorkspacesTeamsNeed' | translate }}</p>
+      </div>
+      <div class="pricing-grid">
+        <article><span class="plan-label">{{ 'login.team' | translate }}</span><h3>{{ 'login.focusedCollaboration' | translate }}</h3><p>{{ 'login.coreProjectExecutionGrowing' | translate }}</p><ul><li>{{ 'login.projectWorkspace' | translate }}</li><li>{{ 'login.teamAssignments' | translate }}</li><li>{{ 'login.operationalVisibility' | translate }}</li></ul><button type="button" (click)="selectedApp = 'Register'">{{ 'login.requestAccess' | translate }}</button></article>
+        <article class="featured"><span class="popular">{{ 'login.recommended' | translate }}</span><span class="plan-label">{{ 'login.business' | translate }}</span><h3>{{ 'login.connectedOperations' | translate }}</h3><p>{{ 'login.crossFunctionalPlanningManagement' | translate }}</p><ul><li>{{ 'login.allTeamCapabilities' | translate }}</li><li>{{ 'login.departmentCrmWorkspaces' | translate }}</li><li>{{ 'login.advancedGovernance' | translate }}</li></ul><button type="button" (click)="selectedApp = 'Register'">{{ 'login.talkUs' | translate }}</button></article>
+        <article><span class="plan-label">{{ 'login.enterprise' | translate }}</span><h3>{{ 'login.organisationWideControl' | translate }}</h3><p>{{ 'login.secureScaleComplexEnvironments' | translate }}</p><ul><li>{{ 'login.multiTenantAdministration' | translate }}</li><li>{{ 'login.roleBasedPermissions' | translate }}</li><li>{{ 'login.tailoredDeployment' | translate }}</li></ul><button type="button" (click)="selectedApp = 'Register'">{{ 'login.contactSales' | translate }}</button></article>
+      </div>
+    </section>
+
+    <section id="help" class="info-section help-section" aria-labelledby="helpTitle">
+      <div class="help-panel">
+        <div class="section-copy"><span class="section-kicker">{{ 'login.hereWhenYouNeed' | translate }}</span><h2 id="helpTitle">{{ 'login.helpTeamsMoveForward' | translate }}</h2><p>{{ 'login.getGuidanceWorkspaceAccess' | translate }}</p></div>
+        <div class="help-actions">
+          <button type="button" (click)="selectApp('Projectum')"><span class="material-symbols-outlined">login</span><span><strong>{{ 'login.sign' | translate }}</strong><small>{{ 'login.accessOrganisationWorkspace' | translate }}</small></span></button>
+          <button type="button" (click)="selectedApp = 'Register'"><span class="material-symbols-outlined">support_agent</span><span><strong>{{ 'login.requestSupport' | translate }}</strong><small>{{ 'login.contactPlatformAdministrator' | translate }}</small></span></button>
+        </div>
+      </div>
     </section>
   </main>
 
   <div class="login-overlay" *ngIf="selectedApp">
     <div class="login-card">
-      <button class="back-btn" type="button" (click)="selectedApp = ''" aria-label="Close login dialog">
+      <button class="back-btn" type="button" (click)="selectedApp = ''" [attr.aria-label]="'login.closeLoginDialog' | translate">
         <span class="material-symbols-outlined">close</span>
       </button>
 
-      <h2>{{ selectedApp === 'Register' ? 'Request access' : 'Sign in' }}</h2>
+      <div class="login-brand-mark"><img src="assets/branding/projectum-logo.png" alt="" /><span>{{ 'login.secureWorkspaceAccess' | translate }}</span></div>
+      <h2>{{ selectedApp === 'Register' ? ('login.requestAccess' | translate) : twoFactorMode ? ('login.twoFactor.title' | translate) : ('login.welcomeBack' | translate) }}</h2>
 
       <p class="hint">
         <ng-container *ngIf="selectedApp === 'Register'; else loginHint">
-          Self-service registration is disabled. Contact your platform owner or organisation administrator to provision an account.
+          {{ 'login.selfServiceRegistrationDisabled' | translate }}
         </ng-container>
 
         <ng-template #loginHint>
-          Login to access <strong>{{ selectedApp }}</strong>.
+          {{ 'login.loginAccess' | translate }} <strong>{{ selectedApp }}</strong>.
         </ng-template>
       </p>
 
@@ -75,7 +139,7 @@
         class="form"
       >
         <div class="form-group">
-          <label for="newPassword">New password</label>
+          <label for="newPassword">{{ 'login.newPassword' | translate }}</label>
           <input
             id="newPassword"
             type="password"
@@ -83,13 +147,13 @@
             name="newPassword"
             required
             minlength="8"
-            placeholder="New password"
+            [placeholder]="'login.newPassword' | translate"
             autocomplete="new-password"
           />
         </div>
 
         <div class="form-group">
-          <label for="confirmPassword">Confirm password</label>
+          <label for="confirmPassword">{{ 'login.confirmPassword' | translate }}</label>
           <input
             id="confirmPassword"
             type="password"
@@ -97,24 +161,24 @@
             name="confirmPassword"
             required
             minlength="8"
-            placeholder="Confirm password"
+            [placeholder]="'login.confirmPassword' | translate"
             autocomplete="new-password"
           />
         </div>
 
         <button class="btn" type="submit" [disabled]="resetForm.invalid || resetSubmitting">
-          {{ resetSubmitting ? 'Updating...' : 'Reset password' }}
+          {{ resetSubmitting ? ('login.updating' | translate) : ('login.resetPassword' | translate) }}
         </button>
       </form>
 
       <form
-        *ngIf="selectedApp !== 'Register' && !forgotMode && !resetMode"
+        *ngIf="selectedApp !== 'Register' && !forgotMode && !resetMode && !twoFactorMode"
         (ngSubmit)="submit()"
         #f="ngForm"
         class="form"
       >
         <div class="form-group">
-          <label for="username">Email</label>
+          <label for="username">{{ 'login.email' | translate }}</label>
           <input
             id="username"
             #usernameInput
@@ -126,11 +190,11 @@
             autocomplete="username"
             [class.is-invalid]="usernameInvalid"
           />
-          <span class="field-error" *ngIf="usernameInvalid">Email is required.</span>
+          <span class="field-error" *ngIf="usernameInvalid">{{ 'login.emailRequired' | translate }}</span>
         </div>
 
         <div class="form-group">
-          <label for="password">Password</label>
+          <label for="password">{{ 'login.password' | translate }}</label>
 
           <div class="password-field">
             <input
@@ -139,7 +203,7 @@
               [(ngModel)]="password"
               name="password"
               required
-              placeholder="Password"
+              [placeholder]="'login.password' | translate"
               autocomplete="current-password"
               [class.is-invalid]="passwordInvalid"
             />
@@ -148,30 +212,83 @@
               type="button"
               class="password-toggle"
               (click)="togglePasswordVisibility()"
-              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+              [attr.aria-label]="showPassword ? ('login.hidePassword' | translate) : ('login.showPassword' | translate)"
             >
-              {{ showPassword ? 'Hide' : 'Show' }}
+              {{ showPassword ? ('login.hide' | translate) : ('login.show' | translate) }}
             </button>
           </div>
-          <span class="field-error" *ngIf="passwordInvalid">Password is required.</span>
+          <span class="field-error" *ngIf="passwordInvalid">{{ 'login.passwordRequired' | translate }}</span>
         </div>
 
         <button class="btn" type="submit" [disabled]="f.invalid || loading">
-          {{ loading ? 'Signing in...' : 'Login' }}
+          {{ loading ? ('login.signing' | translate) : ('login.login' | translate) }}
         </button>
         <button class="forgot-link" type="button" (click)="openForgotPassword()" [disabled]="loading">
-          Forgot password?
+          {{ 'login.forgotPassword' | translate }}
         </button>
       </form>
 
       <form
-        *ngIf="selectedApp !== 'Register' && forgotMode && !resetMode"
+        *ngIf="selectedApp !== 'Register' && twoFactorMode && !resetMode"
+        (ngSubmit)="submitCode()"
+        class="form two-factor-form"
+        data-testid="two-factor-form"
+      >
+        <p class="two-factor-intro">{{ 'login.twoFactor.sentTo' | translate: { email: maskedEmail } }}</p>
+
+        <div class="form-group">
+          <label for="twoFactorCode">{{ 'login.twoFactor.codeLabel' | translate }}</label>
+          <input
+            id="twoFactorCode"
+            #codeInput
+            class="code-input"
+            type="text"
+            [(ngModel)]="code"
+            name="twoFactorCode"
+            required
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="000000"
+            dir="ltr"
+          />
+          <span class="field-hint">{{ 'login.twoFactor.expiresIn' | translate: { minutes: codeMinutes } }}</span>
+        </div>
+
+        <button class="btn" type="submit" [disabled]="verifying || codeDigits.length !== 6">
+          {{ verifying ? ('login.twoFactor.verifying' | translate) : ('login.twoFactor.verify' | translate) }}
+        </button>
+
+        <button
+          class="secondary-btn"
+          type="button"
+          data-testid="resend-code"
+          (click)="resendCode()"
+          [disabled]="resending || resendSeconds > 0"
+        >
+          <ng-container *ngIf="resendSeconds > 0; else resendLabel">
+            {{ 'login.twoFactor.resendIn' | translate: { seconds: resendSeconds } }}
+          </ng-container>
+          <ng-template #resendLabel>
+            {{ resending ? ('login.twoFactor.resending' | translate) : ('login.twoFactor.resend' | translate) }}
+          </ng-template>
+        </button>
+
+        <p class="field-hint trust-note">{{ 'login.twoFactor.trustNote' | translate: { days: trustedDeviceDays } }}</p>
+
+        <button class="forgot-link" type="button" (click)="backFromTwoFactor()">
+          {{ 'login.twoFactor.back' | translate }}
+        </button>
+      </form>
+
+      <form
+        *ngIf="selectedApp !== 'Register' && forgotMode && !resetMode && !twoFactorMode"
         (ngSubmit)="submitForgotPassword()"
         #forgotForm="ngForm"
         class="form"
       >
         <div class="form-group">
-          <label for="forgotEmail">Email</label>
+          <label for="forgotEmail">{{ 'login.email' | translate }}</label>
           <input
             id="forgotEmail"
             type="email"
@@ -184,7 +301,7 @@
         </div>
 
         <button class="btn" type="submit" [disabled]="forgotForm.invalid || forgotSubmitting">
-          {{ forgotSubmitting ? 'Sending...' : 'Send reset request' }}
+          {{ forgotSubmitting ? ('login.sending' | translate) : ('login.sendResetRequest' | translate) }}
         </button>
 
         <button
@@ -194,11 +311,11 @@
           (click)="checkResetApproval()"
           [disabled]="approvalChecking"
         >
-          {{ approvalChecking ? 'Checking...' : 'Check approval' }}
+          {{ approvalChecking ? ('login.checking' | translate) : ('login.checkApproval' | translate) }}
         </button>
 
         <button class="forgot-link" type="button" (click)="backToLogin()">
-          Back to login
+          {{ 'login.backLogin' | translate }}
         </button>
       </form>
 

@@ -20,7 +20,18 @@ describe('AuthService', () => {
     expect(service.isLoggedIn()).toBeTrue();
   });
 
-  it('routes every single role directly to its primary module', () => {
+  it('sends an Organisation Admin with another role to the app chooser', () => {
+    const expiry = Math.floor(Date.now() / 1000) + 300;
+    localStorage.setItem('token', token({ roles: ['ORG_ADMIN', 'PROJECT_MANAGER'], exp: expiry }));
+    expect(service.getHomeRoute()).toBe('/workspace');
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['ORGANISATION_ADMIN', 'PROJECTUM']);
+
+    localStorage.setItem('token', token({ roles: ['PLATFORM_OWNER', 'CLIENT'], exp: expiry }));
+    expect(service.getHomeRoute()).toBe('/owner');
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PLATFORM_ADMIN']);
+  });
+
+  it('keeps other roles on the app chooser', () => {
     const expiry = Math.floor(Date.now() / 1000) + 300;
     const expectedHomes: Array<[string, string]> = [
       ['PLATFORM_OWNER', '/owner'],
@@ -33,7 +44,7 @@ describe('AuthService', () => {
 
     expectedHomes.forEach(([role, home]) => {
       localStorage.setItem('token', token({ roles: [role], exp: expiry }));
-      expect(service.getHomeRoute()).withContext(role).toBe(home);
+      expect(service.getHomeRoute()).withContext(role).toBe(role === 'PLATFORM_OWNER' ? home : '/workspace');
     });
   });
 
@@ -45,6 +56,17 @@ describe('AuthService', () => {
 
     localStorage.setItem('token', token({ roles: ['PROJECT_MANAGER', 'PROJECT_MANAGER_LEAD'], exp: expiry }));
     expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PROJECTUM']);
+  });
+
+  it('sends customer users straight to Ticketing and offers no other app', () => {
+    const expiry = Math.floor(Date.now() / 1000) + 300;
+    localStorage.setItem('token', token({ roles: ['CLIENT'], userType: 'CUSTOMER', exp: expiry }));
+    expect(service.isCustomerUser()).toBeTrue();
+    expect(service.getHomeRoute()).toBe('/tickets');
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['TICKETING']);
+
+    localStorage.setItem('token', token({ roles: ['CLIENT'], exp: expiry }));
+    expect(service.isCustomerUser()).toBeFalse();
   });
 
   it('treats an expired token as logged out', () => {

@@ -1,0 +1,53 @@
+<div class="set-head">
+  <div>
+    <h2>{{ 'ticketing.languageSettings.myLanguageTranslation' | translate }}</h2>
+    <p>{{ 'ticketing.languageSettings.setPreferredLanguageSee' | translate }}</p>
+  </div>
+</div>
+
+<div class="state" *ngIf="loading">{{ 'common.loading' | translate }}</div>
+<div class="load-error" *ngIf="!loading && error && !me">{{ error }} <button class="ghost small" (click)="load()">{{ 'common.retry' | translate }}</button></div>
+
+<ng-container *ngIf="me">
+  <section class="box">
+    <h3>{{ 'ticketing.languageSettings.myLanguage' | translate }}</h3>
+    <label class="lang">
+      <span class="sr">{{ 'ticketing.languageSettings.language' | translate }}</span>
+      <select class="select" [ngModel]="language" (ngModelChange)="save($event)" [disabled]="saving">
+        <option *ngFor="let l of languages" [value]="l.code">{{ l.label | translate }}</option>
+      </select>
+      <span class="muted-sm" *ngIf="saving">{{ 'ticketing.languageSettings.saving' | translate }}</span>
+    </label>
+    <p class="muted-sm">{{ me.staff
+      ? 'This is the language you write in and the language customer messages are translated into.'
+      : 'This is the language you write in. The support team can translate your messages and reply in this language.' }}</p>
+    <p class="field-error" *ngIf="error">{{ error }}</p>
+  </section>
+
+  <section class="box">
+    <div class="box-head">
+      <h3>{{ 'ticketing.languageSettings.translation' | translate }}</h3>
+      <span class="badge c-green">{{ 'ticketing.languageSettings.perTicket' | translate }}</span>
+    </div>
+    <div class="how" *ngIf="me.staff; else clientHow">
+      <strong>{{ 'ticketing.languageSettings.howWorks' | translate }}</strong>
+      <ul>
+        <li>{{ 'ticketing.languageSettings.eachTicketConversationShows' | translate }}</li>
+        <li>{{ 'ticketing.languageSettings.turnTranslateTicketCustomer' | translate }}</li>
+        <li>{{ 'ticketing.languageSettings.publicRepliesSentCustomer' | translate }}</li>
+        <li>{{ 'ticketing.languageSettings.customerSLanguageComes' | translate }}</li>
+      </ul>
+    </div>
+    <ng-template #clientHow>
+      <div class="how">
+        <strong>{{ 'ticketing.languageSettings.howWorks' | translate }}</strong>
+        <ul>
+          <li>{{ 'ticketing.languageSettings.writeSupportTeamOwn' | translate }}</li>
+          <li>{{ 'ticketing.languageSettings.agentsCanReadMessages' | translate }}</li>
+        </ul>
+      </div>
+    </ng-template>
+    <p class="muted-sm">{{ 'ticketing.languageSettings.translationRunsOrganisationS' | translate }}</p>
+  </section>
+</ng-container>
+<div class="toast" *ngIf="notice">{{ notice }}</div>

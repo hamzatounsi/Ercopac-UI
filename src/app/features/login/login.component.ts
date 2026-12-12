@@ -1,13 +1,26 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthService } from 'src/app/core/auth/auth.service';
+import { AuthService, LoginResponse } from 'src/app/core/auth/auth.service';
+import { PreferencesService } from 'src/app/core/services/preferences.service';
 import { APPLICATION_ICONS } from 'src/app/core/config/application-icons';
+import { I18nService } from 'src/app/core/i18n/i18n.service';
 
 type LoginMessageType = 'error' | 'success' | 'info';
 
+/** Same value as auth.two-factor.trusted-device-days on the backend (only used in the hint text). */
+const TRUSTED_DEVICE_DAYS = 30;
+
+/** Errors after which the challenge is closed and the user must sign in again (backend TwoFactorException). */
+const RESTART_ERRORS: Record<string, string> = {
+  TWO_FACTOR_TOO_MANY_ATTEMPTS: 'login.twoFactor.tooManyAttempts',
+  TWO_FACTOR_CHALLENGE_EXPIRED: 'login.twoFactor.expired',
+  TWO_FACTOR_INVALID_CHALLENGE: 'login.twoFactor.invalidChallenge',
+  TWO_FACTOR_TOO_MANY_RESENDS: 'login.twoFactor.tooManyResends'
+};
+
 interface LandingPreviewApp {
+  key: string;
   name: string;
-  description: string;
   group: string;
   icon: string;
   badge: string;
@@ -20,8 +33,9 @@ interface LandingPreviewApp {
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss']
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   @ViewChild('usernameInput') usernameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('codeInput') codeInput?: ElementRef<HTMLInputElement>;
 
   username = '';
   password = '';
@@ -46,10 +60,22 @@ export class LoginComponent {
   resetSubmitting = false;
   approvalChecking = false;
 
+  // E-mail code step. The challenge id stays in memory only: a reload starts the sign-in again.
+  twoFactorMode = false;
+  challengeId = '';
+  maskedEmail = '';
+  code = '';
+  codeMinutes = 10;
+  resendSeconds = 0;
+  verifying = false;
+  resending = false;
+  readonly trustedDeviceDays = TRUSTED_DEVICE_DAYS;
+  private resendTimer?: ReturnType<typeof setInterval>;
+
   landingPreviewApps: LandingPreviewApp[] = [
     {
+      key: 'projectum',
       name: 'Projectum',
-      description: 'Portfolio, projects, finance, forecast, risks and actions.',
       group: 'Project Management',
       icon: APPLICATION_ICONS.projectum,
       badge: 'Available',
@@ -57,8 +83,8 @@ export class LoginComponent {
       selectedApp: 'Projectum'
     },
     {
+      key: 'myDepartment',
       name: 'My Department',
-      description: 'Department workload, capacity, resources and delivery view.',
       group: 'Department',
       icon: APPLICATION_ICONS.myDepartment,
       badge: 'Available',
@@ -66,8 +92,8 @@ export class LoginComponent {
       selectedApp: 'My Department'
     },
     {
+      key: 'myCs',
       name: 'MY CS',
-      description: 'Customer success workspace and customer project follow-up.',
       group: 'Customer Success',
       icon: APPLICATION_ICONS.myCs,
       badge: 'Available',
@@ -75,8 +101,8 @@ export class LoginComponent {
       selectedApp: 'MY_CS'
     },
     {
+      key: 'commandCenter',
       name: 'Command Center',
-      description: 'Executive company overview and organisation performance.',
       group: 'Platform',
       icon: APPLICATION_ICONS.companyDashboard,
       badge: 'Coming soon',
@@ -84,8 +110,8 @@ export class LoginComponent {
       selectedApp: 'Command Center'
     },
     {
+      key: 'myExpenses',
       name: 'My Expenses',
-      description: 'Expense tracking and approval workspace.',
       group: 'Finance',
       icon: APPLICATION_ICONS.myExpenses,
       badge: 'Coming soon',
@@ -93,8 +119,8 @@ export class LoginComponent {
       selectedApp: 'My Expenses'
     },
     {
+      key: 'myCrm',
       name: 'My CRM',
-      description: 'Leads, opportunities, accounts and commercial pipeline.',
       group: 'CRM',
       icon: APPLICATION_ICONS.myCrm,
       badge: 'Coming soon',
@@ -102,8 +128,8 @@ export class LoginComponent {
       selectedApp: 'My CRM'
     },
     {
+      key: 'myTicketing',
       name: 'My Ticketing',
-      description: 'Support requests, service cases and operational tickets.',
       group: 'Support',
       icon: APPLICATION_ICONS.ticketing,
       badge: 'Coming soon',
@@ -115,7 +141,9 @@ export class LoginComponent {
   constructor(
     private auth: AuthService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private preferences: PreferencesService,
+    private i18n: I18nService
   ) {}
 
   ngOnInit(): void {
@@ -131,7 +159,7 @@ export class LoginComponent {
         this.selectedApp = 'Projectum';
       }
       if (params['sessionExpired']) {
-        this.setMessage('Your session expired. Sign in again to continue.', 'info');
+        this.setMessage(this.i18n.t('login.sessionExpired'), 'info');
       }
     });
   }
@@ -143,8 +171,13 @@ export class LoginComponent {
     this.forgotMode = false;
     this.resetMode = false;
     this.waitingApprovalMode = false;
+    this.leaveTwoFactor();
     this.password = '';
     setTimeout(() => this.usernameInput?.nativeElement.focus());
+  }
+
+  ngOnDestroy(): void {
+    this.stopResendTimer();
   }
 
   submit(): void {
@@ -158,7 +191,7 @@ export class LoginComponent {
     const username = this.username.trim();
 
     if (!username || !this.password) {
-      this.setMessage('Enter your email and password to continue.', 'error');
+      this.setMessage(this.i18n.t('login.enterEmailPassword'), 'error');
       return;
     }
 
@@ -169,7 +202,7 @@ export class LoginComponent {
 
         if (res.passwordResetRequired) {
           this.forgotEmail = username;
-          this.setMessage(res.message || 'Password reset is required for this account.', 'info');
+          this.setMessage(this.i18n.server(res.message, 'login.passwordResetRequired'), 'info');
 
           if (res.resetStatus === 'APPROVED' && res.resetToken) {
             this.resetMode = true;
@@ -184,14 +217,12 @@ export class LoginComponent {
           return;
         }
 
-        if (this.auth.getRoles().length === 0) {
-          this.setMessage('Login succeeded, but no role was found for this account.', 'error');
+        if (res.twoFactorRequired && res.challengeId) {
+          this.startTwoFactor(res);
           return;
         }
-        this.setMessage('Login successful. Opening your workspace…', 'success');
-        const destination = this.auth.getHomeRoute();
-        this.setMessage('Login successful. Opening your account...', 'success');
-        setTimeout(() => this.router.navigateByUrl(destination), 350);
+
+        this.completeLogin();
       },
       error: err => {
         this.loading = false;
@@ -208,14 +239,83 @@ export class LoginComponent {
           return;
         }
 
-        if (err?.status === 429) {
-          this.setMessage(errorText || 'Too many failed login attempts. Please try again later.', 'error');
+        if (err?.error?.code === 'TWO_FACTOR_TOO_MANY_CHALLENGES') {
+          this.setMessage(this.i18n.t('login.twoFactor.tooManyChallenges'), 'error');
           return;
         }
 
-        this.setMessage('Invalid username or password.', 'error');
+        if (err?.status === 503) {
+          this.setMessage(this.i18n.t('login.twoFactor.sendFailed'), 'error');
+          return;
+        }
+
+        if (err?.status === 429) {
+          this.setMessage(this.i18n.server(errorText, 'login.tooManyAttempts'), 'error');
+          return;
+        }
+
+        this.setMessage(this.i18n.t('login.invalidCredentials'), 'error');
       }
     });
+  }
+
+  submitCode(): void {
+    if (this.verifying) {
+      return;
+    }
+
+    const code = this.codeDigits;
+    if (code.length !== 6) {
+      this.setMessage(this.i18n.t('login.twoFactor.enterCode'), 'error');
+      return;
+    }
+
+    this.verifying = true;
+    this.setMessage('', 'info');
+    this.auth.verifyTwoFactor(this.challengeId, code).subscribe({
+      next: () => {
+        this.verifying = false;
+        this.leaveTwoFactor();
+        this.completeLogin();
+      },
+      error: err => {
+        this.verifying = false;
+        this.handleTwoFactorError(err);
+      }
+    });
+  }
+
+  resendCode(): void {
+    if (this.resending || this.resendSeconds > 0) {
+      return;
+    }
+
+    this.resending = true;
+    this.auth.resendTwoFactorCode(this.challengeId).subscribe({
+      next: res => {
+        this.resending = false;
+        this.code = '';
+        this.codeMinutes = this.minutes(res.codeExpiresInSeconds);
+        this.startResendCountdown(res.resendAvailableInSeconds);
+        this.setMessage(this.i18n.t('login.twoFactor.codeResent'), 'success');
+        this.focusCode();
+      },
+      error: err => {
+        this.resending = false;
+        this.handleTwoFactorError(err);
+      }
+    });
+  }
+
+  backFromTwoFactor(): void {
+    this.leaveTwoFactor();
+    this.setMessage('', 'info');
+    setTimeout(() => this.usernameInput?.nativeElement.focus());
+  }
+
+  /** Digits only, so a pasted "123 456" still works. */
+  get codeDigits(): string {
+    return (this.code || '').replace(/\D/g, '').slice(0, 6);
   }
 
   togglePasswordVisibility(): void {
@@ -241,7 +341,7 @@ export class LoginComponent {
     this.setMessage('', 'info');
 
     if (this.newPassword !== this.confirmPassword) {
-      this.setMessage('Passwords do not match.', 'error');
+      this.setMessage(this.i18n.t('login.passwordsDoNotMatch'), 'error');
       return;
     }
 
@@ -249,7 +349,7 @@ export class LoginComponent {
     this.auth.resetPassword(this.resetToken, this.newPassword).subscribe({
       next: res => {
         this.resetSubmitting = false;
-        this.setMessage(res.message || 'Password updated successfully.', 'success');
+        this.setMessage(this.i18n.server(res.message, 'login.passwordUpdated'), 'success');
 
         setTimeout(() => {
           this.resetMode = false;
@@ -260,7 +360,7 @@ export class LoginComponent {
       },
       error: err => {
         this.resetSubmitting = false;
-        this.setMessage(err?.error?.message || 'Could not reset password.', 'error');
+        this.setMessage(this.i18n.error(err, 'login.couldNotResetPassword'), 'error');
       }
     });
   }
@@ -273,7 +373,7 @@ export class LoginComponent {
     this.setMessage('', 'info');
 
     if (!this.forgotEmail.trim()) {
-      this.setMessage('Enter your email to request a password reset.', 'error');
+      this.setMessage(this.i18n.t('login.enterEmailForReset'), 'error');
       return;
     }
 
@@ -281,12 +381,12 @@ export class LoginComponent {
     this.auth.requestPasswordReset(this.forgotEmail.trim()).subscribe({
       next: res => {
         this.forgotSubmitting = false;
-        this.setMessage(res.message || 'Password reset request sent.', 'success');
+        this.setMessage(this.i18n.server(res.message, 'login.passwordResetRequestSent'), 'success');
         this.waitingApprovalMode = true;
       },
       error: err => {
         this.forgotSubmitting = false;
-        this.setMessage(err?.error?.message || 'Could not send password reset request.', 'error');
+        this.setMessage(this.i18n.error(err, 'login.couldNotSendReset'), 'error');
       }
     });
   }
@@ -302,7 +402,7 @@ export class LoginComponent {
     this.auth.checkApprovedReset(this.forgotEmail.trim()).subscribe({
       next: res => {
         this.approvalChecking = false;
-        this.setMessage(res.message || 'Password reset status checked.', 'info');
+        this.setMessage(this.i18n.server(res.message, 'login.resetStatusChecked'), 'info');
 
         if (res.approved && res.token) {
           this.resetMode = true;
@@ -316,7 +416,7 @@ export class LoginComponent {
       },
       error: err => {
         this.approvalChecking = false;
-        this.setMessage(err?.error?.message || 'Could not check approval status.', 'error');
+        this.setMessage(this.i18n.error(err, 'login.couldNotCheckApproval'), 'error');
       }
     });
   }
@@ -327,6 +427,116 @@ export class LoginComponent {
 
   get passwordInvalid(): boolean {
     return this.submitted && !this.password;
+  }
+
+  private completeLogin(): void {
+    if (this.auth.getRoles().length === 0) {
+      this.setMessage(this.i18n.t('login.noRole'), 'error');
+      return;
+    }
+    this.preferences.loadFromServer();
+    const destination = this.auth.getHomeRoute();
+    this.setMessage(this.i18n.t('login.openingWorkspace'), 'success');
+    setTimeout(() => this.router.navigateByUrl(destination), 350);
+  }
+
+  private startTwoFactor(res: LoginResponse): void {
+    this.twoFactorMode = true;
+    this.challengeId = res.challengeId || '';
+    this.maskedEmail = res.maskedEmail || '';
+    this.code = '';
+    // The password is not needed any more
+    this.password = '';
+    this.submitted = false;
+    this.codeMinutes = this.minutes(res.codeExpiresInSeconds);
+    this.startResendCountdown(res.resendAvailableInSeconds);
+    this.setMessage(this.i18n.t('login.twoFactor.codeSent'), 'info');
+    this.focusCode();
+  }
+
+  private handleTwoFactorError(err: any): void {
+    const code: string = err?.error?.code || '';
+
+    if (code === 'TWO_FACTOR_INVALID_CODE') {
+      this.code = '';
+      this.setMessage(this.i18n.t('login.twoFactor.invalidCode', { remaining: err.error.attemptsRemaining ?? 0 }), 'error');
+      this.focusCode();
+      return;
+    }
+
+    if (code === 'TWO_FACTOR_RESEND_TOO_SOON') {
+      const seconds = Number(err.error.retryAfterSeconds) || 60;
+      this.startResendCountdown(seconds);
+      this.setMessage(this.i18n.t('login.twoFactor.resendTooSoon', { seconds }), 'error');
+      return;
+    }
+
+    if (RESTART_ERRORS[code]) {
+      this.restartSignIn(RESTART_ERRORS[code]);
+      return;
+    }
+
+    // Too many failed logins (wrong codes count too): the account is temporarily locked
+    if (err?.status === 429) {
+      this.restartSignIn('login.tooManyAttempts');
+      return;
+    }
+
+    if (err?.status === 503) {
+      this.setMessage(this.i18n.t('login.twoFactor.sendFailed'), 'error');
+      return;
+    }
+
+    // Account deactivated or organisation suspended while the code was pending
+    if (err?.status === 403) {
+      this.restartSignIn('login.invalidCredentials');
+      return;
+    }
+
+    this.setMessage(this.i18n.error(err, 'login.twoFactor.verifyFailed'), 'error');
+  }
+
+  private restartSignIn(messageKey: string): void {
+    this.leaveTwoFactor();
+    this.setMessage(this.i18n.t(messageKey), 'error');
+  }
+
+  private leaveTwoFactor(): void {
+    this.twoFactorMode = false;
+    this.challengeId = '';
+    this.maskedEmail = '';
+    this.code = '';
+    this.stopResendTimer();
+  }
+
+  private startResendCountdown(seconds: number | null | undefined): void {
+    this.stopResendTimer();
+    this.resendSeconds = Math.max(0, Math.ceil(Number(seconds) || 0));
+    if (this.resendSeconds === 0) {
+      return;
+    }
+    this.resendTimer = setInterval(() => {
+      this.resendSeconds = Math.max(0, this.resendSeconds - 1);
+      if (this.resendSeconds === 0) {
+        this.stopResendTimer();
+      }
+    }, 1000);
+  }
+
+  private stopResendTimer(): void {
+    if (this.resendTimer) {
+      clearInterval(this.resendTimer);
+      this.resendTimer = undefined;
+    }
+    this.resendSeconds = 0;
+  }
+
+  private minutes(seconds: number | null | undefined): number {
+    return Math.max(1, Math.ceil((Number(seconds) || 600) / 60));
+  }
+
+  private focusCode(): void {
+    setTimeout(() => this.codeInput?.nativeElement.focus());
   }
 
   private setMessage(message: string, type: LoginMessageType): void {

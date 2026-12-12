@@ -1,0 +1,237 @@
+<div class="pmo-shell">
+  <app-pmo-sidebar></app-pmo-sidebar>
+
+  <main class="pmo-main">
+    <div class="process-page">
+
+      <!-- HEADER -->
+      <header class="page-header">
+        <div>
+          <h1>1. My process <small>The standard way every project runs: phases, gates and the steps inside each phase</small></h1>
+        </div>
+        <button class="btn btn-primary" (click)="openNewPhaseModal()">+ Add phase</button>
+      </header>
+
+      <!-- KPI CARDS -->
+      <section class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">PHASES</div>
+          <div class="kpi-value">{{ phases.length }}</div>
+          <div class="kpi-sub">each closes with a gate</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">STEPS</div>
+          <div class="kpi-value">{{ totalSteps }}</div>
+          <div class="kpi-sub">{{ mandatorySteps }} mandatory</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">LINKED TEMPLATES</div>
+          <div class="kpi-value">{{ linkedTemplates }}</div>
+          <div class="kpi-sub">steps with a template</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ROLES INVOLVED</div>
+          <div class="kpi-value">{{ rolesInvolved.length }}</div>
+          <div class="kpi-sub">from the roles list</div>
+        </div>
+      </section>
+
+      <!-- TIMELINE -->
+      <section class="timeline-scroll">
+        <div class="timeline-track">
+          <div class="phase-chevron" *ngFor="let phase of phases"
+               [class.active]="selectedPhaseId === phase.id"
+               [class.color-blue]="phase.color === 'blue'"
+               [class.color-green]="phase.color === 'green'"
+               [class.color-orange]="phase.color === 'orange'"
+               [class.color-purple]="phase.color === 'purple'"
+               [class.color-red]="phase.color === 'red'"
+               (click)="selectPhase(phase.id)">
+            <div class="chevron-number">{{ phase.id }}</div>
+            <div class="chevron-name">{{ phase.name }}</div>
+            <div class="chevron-steps">{{ phase.steps.length }} step{{ phase.steps.length > 1 ? 's' : '' }}</div>
+            <div class="chevron-gate">◆ {{ phase.gate }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PHASE DETAIL -->
+      <section class="phase-detail">
+        <div class="phase-detail-header">
+          <div>
+            <ng-container *ngIf="selectedPhase; else noPhase">
+  <h2>{{ selectedPhase.id }}. {{ selectedPhase.name }}</h2>
+  <p>{{ selectedPhase.purpose }}</p>
+</ng-container>
+<ng-template #noPhase>
+  <h2>No phase selected</h2>
+  <p>Select or create a phase to get started.</p>
+</ng-template>
+          </div>
+          <div class="phase-detail-actions">
+            <span class="gate-badge">◆ Gate: {{ selectedPhase.gate }}</span>
+            <div class="nav-btns">
+              <button class="btn btn-light btn-icon" (click)="prevPhase()" [disabled]="selectedPhaseIndex === 0">◀</button>
+              <button class="btn btn-light btn-icon" (click)="nextPhase()" [disabled]="selectedPhaseIndex === phases.length - 1">▶</button>
+            </div>
+            <button class="btn btn-light" (click)="openEditPhaseModal()">✎ Edit phase</button>
+            <button class="btn btn-primary" (click)="openAddStepModal()">+ Add step</button>
+          </div>
+        </div>
+
+        <table class="steps-table">
+          <thead>
+            <tr>
+              <th>#</th><th>STEP</th><th>RESPONSIBLE</th><th>DELIVERABLE</th><th>TEMPLATE</th><th>MANDATORY</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let step of selectedPhase.steps">
+              <td>{{ step.id }}</td>
+              <td><strong>{{ step.name }}</strong></td>
+              <td><span class="role-badge">{{ step.responsible }}</span></td>
+              <td>{{ step.deliverable }}</td>
+              <td>
+                <span *ngIf="step.template" class="template-link">📁 {{ step.template }}</span>
+                <span *ngIf="!step.template" class="empty">—</span>
+              </td>
+              <td>
+                <span class="badge-mandatory" *ngIf="step.mandatory">Mandatory</span>
+                <span class="badge-optional" *ngIf="!step.mandatory">Optional</span>
+              </td>
+            </tr>
+            <tr *ngIf="selectedPhase.steps.length === 0">
+              <td colspan="6" class="empty-row">No steps yet. Click "+ Add step" to create one.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="phase-footer">Click a step to edit it. Roles come from the PMO settings list (pall_pmo_cfg).</p>
+      </section>
+
+      <!-- ============ MODAL: NEW PHASE ============ -->
+      <div class="modal-overlay" *ngIf="showNewPhaseModal" (click)="closeNewPhaseModal()">
+        <div class="modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>New phase</h3>
+            <button class="modal-close" (click)="closeNewPhaseModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-field">
+                <label>PHASE NAME *</label>
+                <input [(ngModel)]="newPhase.name">
+              </div>
+              <div class="form-field">
+                <label>GATE AT THE END OF THE PHASE</label>
+                <input [(ngModel)]="newPhase.gate" placeholder="e.g. G2 · Baseline frozen">
+              </div>
+            </div>
+            <div class="form-field">
+              <label>COLOUR</label>
+              <select [(ngModel)]="newPhase.color">
+                <option>Blue</option><option>Green</option><option>Orange</option><option>Purple</option><option>Red</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>PURPOSE</label>
+              <textarea [(ngModel)]="newPhase.purpose" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-light" (click)="closeNewPhaseModal()">Cancel</button>
+            <button class="btn btn-primary" (click)="saveNewPhase()">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ MODAL: EDIT PHASE ============ -->
+      <div class="modal-overlay" *ngIf="showEditPhaseModal" (click)="closeEditPhaseModal()">
+        <div class="modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>Edit phase</h3>
+            <button class="modal-close" (click)="closeEditPhaseModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-field">
+                <label>PHASE NAME *</label>
+                <input [(ngModel)]="editPhaseForm.name">
+              </div>
+              <div class="form-field">
+                <label>GATE AT THE END OF THE PHASE</label>
+                <input [(ngModel)]="editPhaseForm.gate">
+              </div>
+            </div>
+            <div class="form-field">
+              <label>COLOUR</label>
+              <select [(ngModel)]="editPhaseForm.color">
+                <option>Blue</option><option>Green</option><option>Orange</option><option>Purple</option><option>Red</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>PURPOSE</label>
+              <textarea [(ngModel)]="editPhaseForm.purpose" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer footer-split">
+            <button class="btn btn-danger" (click)="deletePhase()">🗑 Delete</button>
+            <div class="footer-right">
+              <button class="btn btn-light" (click)="closeEditPhaseModal()">Cancel</button>
+              <button class="btn btn-primary" (click)="saveEditPhase()">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ MODAL: ADD STEP ============ -->
+      <div class="modal-overlay" *ngIf="showStepModal" (click)="closeStepModal()">
+        <div class="modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>New step in {{ selectedPhase.name }}</h3>
+            <button class="modal-close" (click)="closeStepModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-field">
+                <label>STEP *</label>
+                <input [(ngModel)]="newStep.name">
+              </div>
+              <div class="form-field">
+                <label>RESPONSIBLE</label>
+                <select [(ngModel)]="newStep.responsible">
+                  <option *ngFor="let r of responsibleRoles" [value]="r">{{ r }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>DELIVERABLE</label>
+              <input [(ngModel)]="newStep.deliverable">
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label>TEMPLATE</label>
+                <select [(ngModel)]="newStep.template">
+                  <option value="">— none —</option>
+                  <option *ngFor="let t of templateOptions" [value]="t.name">{{ t.name }} ({{ t.version }})</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>MANDATORY</label>
+                <label class="checkbox-line">
+                  <input type="checkbox" [(ngModel)]="newStep.mandatory">
+                  <span>Required to pass the gate</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-light" (click)="closeStepModal()">Cancel</button>
+            <button class="btn btn-primary" (click)="saveNewStep()">Save</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>

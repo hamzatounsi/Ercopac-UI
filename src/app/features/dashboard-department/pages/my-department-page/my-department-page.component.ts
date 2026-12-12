@@ -7,6 +7,7 @@ import {
   ViewChild
 } from '@angular/core';
 import { finalize } from 'rxjs/operators';
+import { Router } from '@angular/router';
 
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { DepartmentManager } from '../../models/department-manager.model';
@@ -19,11 +20,35 @@ import { DepartmentTimelineColumn } from '../../models/department-timeline-colum
 import { DepartmentTimelineItem } from '../../models/department-timeline-item.model';
 import { DepartmentActivityRow } from '../../models/department-activity-row.model';
 import { DepartmentWeeklyStat } from '../../models/department-weekly-stat.model';
-import { CreateDepartmentHolidayRequest } from '../../models/create-department-holiday-request.model';
 import { MyDepartmentResponse } from '../../models/my-department-response.model';
+import { DepartmentContext } from '../../models/department-context.model';
+import { DepartmentSupplier } from '../../models/department-supplier.model';
 import { MyDepartmentService } from '../../service/my-department.service';
-
+import { I18nService } from 'src/app/core/i18n/i18n.service';
+import { AuthService } from 'src/app/core/auth/auth.service';
+import { DepartmentHolidaysPanelComponent } from '../../components/department-holidays-panel/department-holidays-panel.component';
+import { currentWeek, overlaps, todayIso } from '../../utils/department-dates';
+import { DepartmentLoadResponse, LoadCell } from '../../models/department-load.model';
 type MainView = 'resource' | 'projects';
+export type WorkspaceTab = 'resources' | 'suppliers' | 'activities' | 'holidays' | 'load';
+
+type ResourceView = 'table' | 'timeline';
+
+/** Headline figures of the department, computed from the overview and the supplier list. */
+export interface DepartmentKpis {
+  resources: number;
+  assigned: number;
+  available: number;
+  onLeave: number;
+  suppliers: number;
+  projects: number;
+  openActivities: number;
+  upcomingHolidays: number;
+}
+
+/** Overview member ids of suppliers are -1_000_000 - supplierId (see DepartmentDashboardService). */
+const SUPPLIER_MEMBER_OFFSET = -1_000_000;
+const GENERIC_POOL_ID = -999_999;
 type TimelineView = 'day' | 'week';
 type TaskBarLabelMode = 'full' | 'medium' | 'external';
 
@@ -64,6 +89,7 @@ interface ActivityGridRow {
   barEnd: string | null;
   barLabel: string | null;
   barColor: string;
+  
 }
 
 type TimeFilterValue =
@@ -97,16 +123,26 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
 
   mainView: MainView = 'resource';
   timelineView: TimelineView = 'week';
-
+  loadResponse: DepartmentLoadResponse | null = null;
+  loadLoading = false;
   offset = 0;
   span = 52;
   colWidth = 72;
 
-  holidayModalOpen = false;
-  holidayMemberId: number | null = null;
-  holidayFrom = '';
-  holidayTo = '';
-  holidayNote = '';
+  readonly tabs: WorkspaceTab[] = ['resources', 'suppliers', 'activities', 'holidays', 'load'];
+  activeTab: WorkspaceTab = 'resources';
+  resourceView: ResourceView = 'table';
+
+  context: DepartmentContext | null = null;
+  suppliers: DepartmentSupplier[] = [];
+  suppliersLoading = false;
+  suppliersError = '';
+  kpis: DepartmentKpis | null = null;
+  supplierAssignmentCounts: Record<number, number> = {};
+  /** Manager whose context and suppliers are loaded (undefined: none yet). */
+  private workspaceManagerId: number | null | undefined = undefined;
+
+  @ViewChild(DepartmentHolidaysPanelComponent) private holidaysPanel?: DepartmentHolidaysPanelComponent;
 
   overview: DepartmentOverview | null = null;
 
@@ -122,13 +158,13 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
   timeFilterMenuOpen = false;
 
   timeFilterOptions: TimeFilterOption[] = [
-    { value: 'ALL_TIME', label: 'All Time' },
-    { value: 'THIS_WEEK', label: 'This Week' },
-    { value: 'THIS_MONTH', label: 'This Month' },
-    { value: 'NEXT_MONTH', label: 'Next Month' },
-    { value: 'THIS_QUARTER', label: 'This Quarter' },
-    { value: 'NEXT_6_MONTHS', label: 'Next 6 Months' },
-    { value: 'THIS_YEAR', label: 'This Year' }
+    { value: 'ALL_TIME', label: 'department.my.period.allTime' },
+    { value: 'THIS_WEEK', label: 'department.my.period.thisWeek' },
+    { value: 'THIS_MONTH', label: 'department.my.period.thisMonth' },
+    { value: 'NEXT_MONTH', label: 'department.my.period.nextMonth' },
+    { value: 'THIS_QUARTER', label: 'department.my.period.thisQuarter' },
+    { value: 'NEXT_6_MONTHS', label: 'department.my.period.next6Months' },
+    { value: 'THIS_YEAR', label: 'department.my.period.thisYear' }
   ];
 
   selectedTimeFilter: TimeFilterValue = 'ALL_TIME';
@@ -150,15 +186,15 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
   
 
   paToggleableCols: PaToggleColumn[] = [
-    { id: 'wbs', label: 'WBS', vis: true },
-    { id: 'activity', label: 'ACTIVITY', vis: true },
-    { id: 'type', label: 'TYPE', vis: true },
-    { id: 'dept', label: 'DEPT', vis: true },
-    { id: 'bstart', label: 'B.START', vis: true },
-    { id: 'bfinish', label: 'B.FINISH', vis: true },
-    { id: 'astart', label: 'A.START', vis: true },
-    { id: 'afinish', label: 'A.FINISH', vis: true },
-    { id: 'days', label: 'DAYS', vis: true },
+    { id: 'wbs', label: 'department.my.col.wbs', vis: true },
+    { id: 'activity', label: 'department.my.col.activity', vis: true },
+    { id: 'type', label: 'department.my.col.type', vis: true },
+    { id: 'dept', label: 'department.my.col.dept', vis: true },
+    { id: 'bstart', label: 'department.my.col.bstart', vis: true },
+    { id: 'bfinish', label: 'department.my.col.bfinish', vis: true },
+    { id: 'astart', label: 'department.my.col.astart', vis: true },
+    { id: 'afinish', label: 'department.my.col.afinish', vis: true },
+    { id: 'days', label: 'department.my.col.days', vis: true },
     { id: 'progress', label: '%', vis: true }
   ];
     actTableHtml = '';
@@ -187,8 +223,14 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
 
   constructor(
   private myDepartmentService: MyDepartmentService,
-  private sanitizer: DomSanitizer
+  private sanitizer: DomSanitizer,
+  private router: Router,
+  private i18n: I18nService,
+  private authService: AuthService
   ) {}
+
+  // Under /gm the layout header already shows the navigation buttons
+  get insideGmLayout(): boolean { return this.router.url.startsWith('/gm/'); }
 
   ngOnInit(): void {
     this.resolveCurrentRole();
@@ -240,13 +282,6 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
     return this.overview?.weeklyStats ?? [];
   }
 
-  get holidayListForSelectedMember(): DepartmentHoliday[] {
-    if (!this.holidayMemberId) {
-      return [];
-    }
-    return this.holidays.filter((h: DepartmentHoliday) => h.memberId === this.holidayMemberId);
-  }
-
   get rangeLabel(): string {
     const cols = this.timelineColumns;
     if (!cols.length) {
@@ -257,7 +292,9 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
     const last = cols[cols.length - 1];
     return `${this.formatShortDate(first.startDate)} – ${this.formatShortDate(last.endDate)}`;
   }
-
+  get firstRowCells(): LoadCell[] {
+    return this.loadResponse?.rows?.[0]?.cells || [];
+  }
   get todayLineLeft(): number | null {
     if (this.timelineView !== 'day') {
       return null;
@@ -390,7 +427,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
   }
 
   get selectedTimeFilterLabel(): string {
-  return this.timeFilterOptions.find(x => x.value === this.selectedTimeFilter)?.label ?? 'All Time';
+  return this.i18n.t(this.timeFilterOptions.find(x => x.value === this.selectedTimeFilter)?.label ?? 'department.my.period.allTime');
   }
 
   get filteredProjectBlocks(): any[] {
@@ -483,7 +520,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
           this.managers = managers ?? [];
         },
         error: () => {
-          this.error = 'Failed to load managers.';
+          this.error = this.i18n.t('department.my.failedLoadManagers');
         }
       });
   }
@@ -498,7 +535,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: (response: MyDepartmentResponse) => {
           this.overview = response.overview;
-          this.syncHolidayMemberSelection();
+          this.afterOverviewLoaded(null);
           this.loadProjectOptions();
           this.renderActivityView();
 
@@ -510,7 +547,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
           });
         },
         error: () => {
-          this.error = 'Failed to load your department overview.';
+          this.error = this.i18n.t('department.my.failedLoadMyOverview');
         }
       });
   }
@@ -522,6 +559,10 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
 
     if (!this.selectedManagerId) {
       this.overview = null;
+      this.context = null;
+      this.suppliers = [];
+      this.kpis = null;
+      this.workspaceManagerId = undefined;
       this.renderActivityView();
       return;
     }
@@ -549,7 +590,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: (response: MyDepartmentResponse) => {
           this.overview = response.overview;
-          this.syncHolidayMemberSelection();
+          this.afterOverviewLoaded(this.selectedManagerId);
           this.loadProjectOptions();
           this.renderActivityView();
 
@@ -561,7 +602,7 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
           });
         },
         error: () => {
-          this.error = 'Failed to load department overview.';
+          this.error = this.i18n.t('department.my.failedLoadOverview');
         }
       });
   }
@@ -639,58 +680,272 @@ export class MyDepartmentPageComponent implements OnInit, AfterViewInit {
     this.loadOverview();
   }
 
-  openHolidayModal(): void {
-    if (!this.members.length) {
-      return;
-    }
+  // ================================================================== workspace (header, KPIs, tabs)
 
-    this.holidayModalOpen = true;
-    this.syncHolidayMemberSelection();
-
-    const today = new Date().toISOString().slice(0, 10);
-    this.holidayFrom = today;
-    this.holidayTo = today;
-    this.holidayNote = '';
+  get departmentTitle(): string {
+    return this.context?.departmentLabel || this.selectedDepartmentCode;
   }
 
-  closeHolidayModal(): void {
-    this.holidayModalOpen = false;
+  /** Real people of the department (no supplier rows, no generic placeholders). */
+  get people(): DepartmentMember[] {
+    return this.members.filter(member => this.isPerson(member));
   }
 
-  addHoliday(): void {
-    if (!this.holidayMemberId || !this.holidayFrom || !this.holidayTo) {
-      return;
-    }
-
-    const payload: CreateDepartmentHolidayRequest = {
-      memberId: this.holidayMemberId,
-      fromDate: this.holidayFrom,
-      toDate: this.holidayTo,
-      note: this.holidayNote?.trim() || null
+   get tabCounts(): Record<WorkspaceTab, number | null> {
+    return {
+      resources: this.kpis?.resources ?? null,
+      suppliers: this.context ? this.suppliers.length : null,
+      activities: this.kpis?.openActivities ?? null,
+      holidays: this.kpis?.upcomingHolidays ?? null,
+      load: this.loadResponse ? this.loadResponse.rows.length : null // Affiche le nb de types de ressources
     };
+  }
 
-    this.myDepartmentService.createHoliday(payload).subscribe({
-      next: () => {
-        this.closeHolidayModal();
-        this.loadOverview();
+    selectTab(tab: WorkspaceTab): void {
+    if (this.activeTab === tab) {
+      return;
+    }
+    this.activeTab = tab;
+    
+    // Chargement à la demande (lazy loading) pour optimiser les performances
+    if (tab === 'load' && !this.loadResponse && !this.loadLoading) {
+      this.loadLoadData();
+    }
+    
+    if (tab === 'activities') {
+      this.setMainView('projects');
+    } else if (tab === 'resources' && this.resourceView === 'timeline') {
+      this.setMainView('resource');
+ }
+  }
+
+  private loadLoadData(force = false): void {
+    if (this.loadResponse && !force) return;
+    this.loadLoading = true;
+    const managerId = this.isDepartmentManager ? null : this.selectedManagerId;
+
+    this.myDepartmentService
+      .getDepartmentLoad(managerId, this.timelineView, this.offset, this.span)
+      .pipe(finalize(() => (this.loadLoading = false)))
+      .subscribe({
+        next: (response: DepartmentLoadResponse) => { this.loadResponse = response; },
+        error: () => { this.error = this.i18n.t('department.my.failedLoadOverview'); }
+      });
+  }
+
+  // ============================================================
+  // LOAD TAB — Helpers & Getters (INDISPENSABLES)
+  // ============================================================
+  loadChartMode: 'resources' | 'hours' = 'resources';
+
+  toggleLoadChartMode(m: 'resources' | 'hours'): void {
+    this.loadChartMode = m;
+  }
+
+  private static readonly LOAD_PALETTE = ['#2563eb', '#f97316', '#16a34a', '#a855f7', '#0891b2', '#e11d48', '#65a30d'];
+
+  typeColor(type: string): string {
+    let h = 0;
+    for (let i = 0; i < type.length; i++) h = (h * 31 + type.charCodeAt(i)) >>> 0;
+    return MyDepartmentPageComponent.LOAD_PALETTE[h % MyDepartmentPageComponent.LOAD_PALETTE.length];
+  }
+
+  getRowCapacity(row: any): number {
+    return row.cells?.[0]?.capacity ?? 0;
+  }
+
+  rowCapacityHours(row: any): number {
+    return this.getRowCapacity(row) * 40;
+  }
+
+  sumNeeded(i: number): number {
+    return (this.loadResponse?.rows ?? []).reduce((s, r) => s + (r.cells[i]?.resourcesNeeded ?? 0), 0);
+  }
+
+  sumHours(i: number): number {
+    return (this.loadResponse?.rows ?? []).reduce((s, r) => s + (r.cells[i]?.totalHours ?? 0), 0);
+  }
+
+  get loadChartScale(): number {
+    let max = 0;
+    for (const row of this.loadResponse?.rows ?? []) {
+      max = Math.max(max, this.loadChartMode === 'hours' ? this.rowCapacityHours(row) : this.getRowCapacity(row));
+      for (const c of row.cells ?? []) {
+        max = Math.max(max, this.loadChartMode === 'hours' ? c.totalHours : c.resourcesNeeded);
+      }
+    }
+    return Math.max(4, Math.ceil(max / 4) * 4);
+  }
+
+  get loadChartGroups(): { label: string; bars: { type: string; value: number; capacity: number; over: boolean; color: string }[] }[] {
+    const cols = this.loadResponse?.timelineColumns ?? [];
+    return cols.map((col, i) => {
+      const bars = (this.loadResponse?.rows ?? []).map(row => {
+        const cell = row.cells?.[i];
+        const value = this.loadChartMode === 'hours' ? (cell?.totalHours ?? 0) : (cell?.resourcesNeeded ?? 0);
+        const capacity = this.loadChartMode === 'hours' ? this.rowCapacityHours(row) : (cell?.capacity ?? 0);
+        return {
+          type: row.resourceType,
+          value,
+          capacity,
+          over: cell?.status === 'OVER_CAPACITY',
+          color: this.typeColor(row.resourceType)
+        };
+      }).filter(b => b.value > 0);
+      return { label: col.label, bars };
+    });
+  }
+  /** Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern). */
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const last = this.tabs.length - 1;
+    const keys: Record<string, number> = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last
+    };
+    if (!(event.key in keys)) {
+      return;
+    }
+    event.preventDefault();
+    const next = this.tabs[keys[event.key]];
+    this.selectTab(next);
+    setTimeout(() => document.getElementById('dept-tab-' + next)?.focus());
+  }
+
+  setResourceView(view: ResourceView): void {
+    if (this.resourceView === view) {
+      return;
+    }
+    this.resourceView = view;
+    if (view === 'timeline') {
+      // Re-sync the timeline scroll bars now that it is visible again.
+      this.mainView = 'projects';
+      this.setMainView('resource');
+    }
+  }
+
+  /** Timeline "Add holiday" opens the form of the Holidays tab. */
+  openHolidayForm(): void {
+    this.selectTab('holidays');
+    setTimeout(() => this.holidaysPanel?.openCreate());
+  }
+
+  refresh(): void {
+    this.workspaceManagerId = undefined;
+    this.loadOverview();
+  }
+
+  onHolidaysChanged(): void {
+    this.loadOverview();
+  }
+
+  onSuppliersChanged(): void {
+    this.loadSuppliers(this.workspaceManagerParam);
+    this.loadOverview();
+  }
+
+  retrySuppliers(): void {
+    this.loadSuppliers(this.workspaceManagerParam);
+  }
+
+  private get workspaceManagerParam(): number | null {
+    return this.isDepartmentManager ? null : this.selectedManagerId;
+  }
+
+  private afterOverviewLoaded(managerId: number | null): void {
+    if (this.workspaceManagerId !== managerId) {
+      this.workspaceManagerId = managerId;
+      this.loadContext(managerId);
+      this.loadSuppliers(managerId);
+    }
+    this.computeKpis();
+  }
+
+  private loadContext(managerId: number | null): void {
+    this.myDepartmentService.getContext(managerId).subscribe({
+      next: context => {
+        this.context = context;
       },
       error: () => {
-        this.error = 'Failed to add holiday.';
+        // Header falls back to the department code; actions stay hidden without permissions.
+        this.context = null;
       }
     });
   }
 
-  deleteHoliday(holidayId: number): void {
-    this.myDepartmentService.deleteHoliday(holidayId).subscribe({
-      next: () => this.loadOverview(),
-      error: () => {
-        this.error = 'Failed to delete holiday.';
-      }
-    });
+  private loadSuppliers(managerId: number | null): void {
+    this.suppliersLoading = true;
+    this.suppliersError = '';
+    this.myDepartmentService.getSuppliers(managerId)
+      .pipe(finalize(() => (this.suppliersLoading = false)))
+      .subscribe({
+        next: suppliers => {
+          this.suppliers = suppliers ?? [];
+          this.computeKpis();
+        },
+        error: err => {
+          this.suppliers = [];
+          this.suppliersError = this.i18n.error(err, 'department.workspace.suppliers.loadError');
+          this.computeKpis();
+        }
+      });
   }
 
-  onHolidayMemberChange(value: string): void {
-    this.holidayMemberId = value ? Number(value) : null;
+  private computeKpis(): void {
+    if (!this.overview) {
+      this.kpis = null;
+      this.supplierAssignmentCounts = {};
+      return;
+    }
+    const today = todayIso();
+    const week = currentWeek();
+    const in30Days = new Date();
+    in30Days.setDate(in30Days.getDate() + 30);
+    const horizon = in30Days.toISOString().slice(0, 10);
+
+    let assigned = 0;
+    let onLeave = 0;
+    const counts: Record<number, number> = {};
+
+    for (const row of this.overview.resourceRows ?? []) {
+      const activities = (row.items ?? []).filter(item => !item.holiday);
+      if (row.member.role === 'SUPPLIER') {
+        const supplierId = SUPPLIER_MEMBER_OFFSET - row.member.id;
+        counts[supplierId] = activities.filter(item => (item.endDate || item.startDate) >= today).length;
+        continue;
+      }
+      if (!this.isPerson(row.member)) {
+        continue;
+      }
+      const away = this.holidays.some(holiday =>
+        holiday.memberId === row.member.id && overlaps(holiday.fromDate, holiday.toDate, today, today));
+      if (away) {
+        onLeave++;
+      } else if (activities.some(item => overlaps(item.startDate, item.endDate, week.start, week.end))) {
+        assigned++;
+      }
+    }
+
+    const people = this.people.length;
+    const blocks = this.overview.projectBlocks ?? [];
+    this.supplierAssignmentCounts = counts;
+    this.kpis = {
+      resources: people,
+      assigned,
+      available: Math.max(0, people - assigned - onLeave),
+      onLeave,
+      suppliers: this.suppliers.length,
+      projects: blocks.length,
+      openActivities: blocks.reduce((total, block) => total + (block.rows ?? [])
+        .filter(row => !row.summary && (row.progressPercent ?? 0) < 100).length, 0),
+      upcomingHolidays: this.holidays.filter(holiday => holiday.toDate >= today && holiday.fromDate <= horizon).length
+    };
+  }
+
+  private isPerson(member: DepartmentMember): boolean {
+    return member.internal && member.id > 0 && member.id !== GENERIC_POOL_ID
+      && member.role !== 'GENERIC' && member.role !== 'SUPPLIER';
   }
 
   togglePaColMenu(): void {
@@ -814,7 +1069,7 @@ zoomPaGantt(delta: number): void {
 
   taskBarLabel(item: DepartmentTimelineItem, mode: TaskBarLabelMode = this.taskBarLabelMode(item)): string {
     const projectLabel = this.projectDisplayName(item);
-    const activityLabel = item.taskName?.trim() || 'Activity';
+    const activityLabel = item.taskName?.trim() || this.i18n.t('department.my.activityFallback');
 
     if (mode === 'full' && projectLabel) {
       return `${projectLabel} · ${activityLabel}`;
@@ -825,12 +1080,12 @@ zoomPaGantt(delta: number): void {
 
   taskBarTooltip(item: DepartmentTimelineItem): string {
     const projectLabel = this.projectDisplayName(item);
-    const activityLabel = item.taskName?.trim() || 'Activity';
+    const activityLabel = item.taskName?.trim() || this.i18n.t('department.my.activityFallback');
     return `${projectLabel} · ${activityLabel}`;
   }
 
   projectDisplayName(project: Pick<DepartmentTimelineItem, 'projectName' | 'projectCode'> | Pick<DepartmentProjectBlock, 'projectName' | 'projectCode'>): string {
-    return project.projectName?.trim() || project.projectCode?.trim() || 'Project';
+    return project.projectName?.trim() || project.projectCode?.trim() || this.i18n.t('department.my.projectFallback');
   }
 
   getExternalBarLabelLayout(
@@ -933,39 +1188,10 @@ zoomPaGantt(delta: number): void {
     }
   }
 
+  /** Users may hold several roles: anyone with DEPARTMENT_MANAGER sees their own department (as the API does). */
   private resolveCurrentRole(): void {
-    const token = localStorage.getItem('token');
-
-    if (!token) {
-      this.currentRole = '';
-      this.isDepartmentManager = false;
-      return;
-    }
-
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      const role = payload?.role || payload?.authorities?.[0] || '';
-
-      this.currentRole = role;
-      this.isDepartmentManager =
-      role === 'DEPARTMENT_MANAGER' || role === 'ROLE_DEPARTMENT_MANAGER';
-    } catch {
-      this.currentRole = '';
-      this.isDepartmentManager = false;
-    }
-  }
-
-  private syncHolidayMemberSelection(): void {
-    const memberIds = this.members.map((m: DepartmentMember) => m.id);
-
-    if (!memberIds.length) {
-      this.holidayMemberId = null;
-      return;
-    }
-
-    if (!this.holidayMemberId || !memberIds.includes(this.holidayMemberId)) {
-      this.holidayMemberId = memberIds[0];
-    }
+    this.currentRole = this.authService.getCurrentRole();
+    this.isDepartmentManager = this.authService.hasRole('DEPARTMENT_MANAGER');
   }
 
   private syncResourceScrollBarWidth(): void {
@@ -1117,7 +1343,7 @@ private syncActivityPanelWidth(): void {
               color:#64748b;
               text-transform:uppercase;
               letter-spacing:.04em;
-            ">${this.escapeHtml(col.label)}</div>
+            ">${this.escapeHtml(this.i18n.t(col.label))}</div>
           `).join('')}
         </div>
       </div>
@@ -1125,7 +1351,7 @@ private syncActivityPanelWidth(): void {
 
     const body = rows.length
       ? rows.map((row, index) => this.buildActivityTableRowHtml(row, visibleCols, templateCols, index)).join('')
-      : `<div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;background:#fff;">No activity data to display.</div>`;
+      : `<div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;background:#fff;">${this.escapeHtml(this.i18n.t('department.my.noActivityData'))}</div>`;
 
     return `
       <div style="height:100%;display:flex;flex-direction:column;background:#fff;">
@@ -1293,7 +1519,7 @@ private syncActivityPanelWidth(): void {
 
     const body = rows.length
       ? rows.map((row, index) => this.buildActivityGanttRowHtml(row, index, totalWidth)).join('')
-      : `<div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;background:#fff;">No gantt data available.</div>`;
+      : `<div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;background:#fff;">${this.escapeHtml(this.i18n.t('department.my.noGanttData'))}</div>`;
 
     return `
       <div style="min-width:${totalWidth}px;background:#fff;position:relative;">
@@ -1999,7 +2225,7 @@ loadOverviewByDepartment(): void {
     .subscribe({
       next: (response: MyDepartmentResponse) => {
         this.overview = response.overview;
-        this.syncHolidayMemberSelection();
+        this.computeKpis();
         this.renderActivityView();
         this.loadProjectOptions();
 
@@ -2011,7 +2237,7 @@ loadOverviewByDepartment(): void {
         });
       },
       error: () => {
-        this.error = 'Failed to load department overview.';
+        this.error = this.i18n.t('department.my.failedLoadOverview');
       }
     });
 }
@@ -2049,7 +2275,7 @@ loadDepartments(): void {
       }
     },
     error: () => {
-      this.error = 'Failed to load departments.';
+      this.error = this.i18n.t('department.my.failedLoadDepartments');
     }
   });
 }

@@ -5,6 +5,8 @@ import { ForecastRow } from '../../models/forecast-row.model';
 import { ForecastSummary } from '../../models/forecast-summary.model';
 import { GmDashboardService } from '../../services/gm-dashboard.service';
 import { HttpClient } from '@angular/common/http';
+import { PermissionService } from 'src/app/core/services/PermissionService';
+import { I18nService } from 'src/app/core/i18n/i18n.service';
 
 @Component({
   selector: 'app-gm-project-forecast-page',
@@ -30,25 +32,32 @@ export class GmProjectForecastPageComponent implements OnInit {
 
   periods = 12;
   searchTerm = '';
-  viewMode: 'week' | 'month' = 'month';
-  periodType = 'month';
+  viewMode: 'week' | 'month' = 'week';
+  periodType = 'week';
 
   savingCellKey: string | null = null;
   savingFieldKey: string | null = null;
-  private isScrolling = false;
+  canWriteForecast = false;
+  @ViewChild('wbsHeader') wbsHeader!: ElementRef<HTMLElement>;
+  @ViewChild('calHeader') calHeader!: ElementRef<HTMLElement>;
 
-  constructor(
+  constructor(private readonly i18n: I18nService, 
     private route: ActivatedRoute,
     private router: Router,
     private forecastService: GmForecastService,
     private dashboardService: GmDashboardService,
-    private http: HttpClient
+    private http: HttpClient,
+    private permissionService: PermissionService
   ) {}
 
   ngOnInit(): void {
     this.projectId = Number(this.route.snapshot.paramMap.get('id'));
     this.loadProjectName();
     this.loadData();
+    this.permissionService.permissions$.subscribe(() => {
+      this.canWriteForecast = this.permissionService.canWrite('FORECAST');
+    });
+    this.permissionService.loadPermissions();
   }
 
   loadProjectName(): void {
@@ -83,14 +92,14 @@ export class GmProjectForecastPageComponent implements OnInit {
           },
           error: (err) => {
             console.error(err);
-            this.error = 'Failed to load forecast summary.';
+            this.error = this.i18n.error(err, 'gm.forecast.failedLoadForecastSummary');
             this.loading = false;
           }
         });
       },
       error: (err) => {
         console.error(err);
-        this.error = 'Failed to load forecast data.';
+        this.error = this.i18n.error(err, 'gm.forecast.failedLoadForecastData');
         this.loading = false;
       }
     });
@@ -103,8 +112,8 @@ export class GmProjectForecastPageComponent implements OnInit {
   getTypeLabel(row: ForecastRow): string {
     const type = this.getRowType(row);
     if (type === 'SUMMARY') return '—';
-    if (type === 'HOUR') return 'Hours';
-    return 'Cost';
+    if (type === 'HOUR') return this.i18n.t('gm.forecast.typeHours');
+    return this.i18n.t('gm.forecast.typeCost');
   }
 
   getTypeBadgeClass(row: ForecastRow): string {
@@ -115,25 +124,25 @@ export class GmProjectForecastPageComponent implements OnInit {
   }
 
   isEditableRow(row: ForecastRow): boolean {
-    return this.getRowType(row) !== 'SUMMARY';
+    return this.getRowType(row) !== 'SUMMARY' && row.leaf !== false;
   }
 
   getRemainingPercent(row: ForecastRow): number {
     const budget = row.budget || 0;
-    const remaining = this.getRemaining(row);
+    const remaining = row.remainingForecastCost || 0;
     if (!budget || budget <= 0) return 0;
     return Math.max(0, Math.min(100, (remaining / budget) * 100));
   }
 
   formatBudgetOrHours(row: ForecastRow): string {
-    return this.getRowType(row) === 'HOUR' ? this.formatHours(row.budget) : this.formatMoney(row.budget);
+    return this.formatMoney(row.budget);
   }
 
   formatActualOrHours(row: ForecastRow): string {
-    return this.getRowType(row) === 'HOUR' ? this.formatHours(row.actualCost) : this.formatMoney(row.actualCost);
+    return this.formatMoney(row.actualCost);
   }
 
-  // ✅ CORRECTION FINALE : Remaining TOUJOURS en €
+  // Remaining forecast cost is calculated by the backend (HOUR leaves already converted with their rate)
   formatRemainingOrHours(row: ForecastRow): string {
     const remainingAmount = this.getRemaining(row);
     return this.formatMoney(remainingAmount);
@@ -150,7 +159,40 @@ export class GmProjectForecastPageComponent implements OnInit {
     return this.formatMoney(hours * rate);
   }
 
+  // Breakdown shown under "Remaining Schedule": same inputs as formatRemainingSchedule
+  // (backend: remainingCost = remainingHours × hourRate for HOUR leaves, parents = sum of children)
+  getRemainingScheduleFormula(row: ForecastRow): { text: string; title: string } | null {
+    const hours = this.formatDecimal(row.remainingHours || 0);
+    const result = this.formatRemainingSchedule(row);
+    if (row.leaf === false) {
+      return {
+        text: this.i18n.t('gm.forecast.subRowsTotal', { hours, result }),
+        title: this.i18n.t('gm.forecast.subRowsTotalTitle', { hours, result })
+      };
+    }
+    if (this.getRowType(row) !== 'HOUR') return null;
+    const rate = this.formatRate(this.getHourlyRate(row));
+    return {
+      text: `${rate} × ${hours} h = ${result}`,
+      title: `hourRate (${rate}/h) × remainingHours (${hours} h) = remainingCost (${result})`
+    };
+  }
+
+  private formatRate(value: number): string {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'EUR',
+      maximumFractionDigits: 2
+    }).format(value);
+  }
+
+  private formatDecimal(value: number): string {
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+  }
+
    getRemaining(row: ForecastRow): number {
+    // Backend value: money for every row, parents rolled up from their leaves
+    if (row.remainingForecastCost != null) return row.remainingForecastCost;
     const type = this.getRowType(row);
     const totalForecast = (row.periods || []).reduce((sum, p) => sum + (p.amount || 0), 0);
     const rate = this.getHourlyRate(row);
@@ -183,13 +225,15 @@ export class GmProjectForecastPageComponent implements OnInit {
   }
 
   // Helper pour le taux (à ajuster si ton backend envoie le taux dans le DTO)
-  private getHourlyRate(row: ForecastRow): number {
-    // Si ton modèle ForecastRow a un champ hourRate, utilise-le : return row.hourRate || 65;
-    return 65; 
+  getHourlyRate(row: ForecastRow): number {
+    // Rate of the row as resolved by the backend (row rate, resource type rate or default rate)
+    return row.hourRate || 65;
   }
 
+  // HOUR leaves are forecast in hours; every parent total is a cost
   formatTotalForecast(row: ForecastRow): string {
-    return this.getRowType(row) === 'HOUR' ? this.formatHours(row.totalForecast) : this.formatMoney(row.totalForecast);
+    // Only HOUR leaves are in hours; parent totals are money roll-ups
+    return this.getRowType(row) === 'HOUR' && row.leaf !== false ? this.formatHours(row.totalForecast) : this.formatMoney(row.totalForecast);
   }
 
   formatHours(value: number | null | undefined): string {
@@ -235,7 +279,7 @@ export class GmProjectForecastPageComponent implements OnInit {
   }
 
   private cellKey(row: ForecastRow, periodKey: string): string {
-    return `${row.wbsCode}__${periodKey}`;
+    return `${row.financeEntryId}__${periodKey}`;
   }
 
   isCellSaving(row: ForecastRow, periodKey: string): boolean {
@@ -243,9 +287,13 @@ export class GmProjectForecastPageComponent implements OnInit {
   }
 
   onCellChange(row: ForecastRow, periodKey: string, rawValue: string): void {
+    if (!this.isEditableRow(row)) {
+      this.error = this.i18n.t('gm.forecast.selectLeafFinanceWbs');
+      return;
+    }
     const amount = Number(rawValue || 0);
     if (Number.isNaN(amount) || amount < 0) {
-      this.error = 'Invalid value entered.';
+      this.error = this.i18n.t('gm.forecast.invalidValueEntered');
       return;
     }
 
@@ -257,13 +305,13 @@ export class GmProjectForecastPageComponent implements OnInit {
     } else {
       row.periods.push({ periodKey, amount } as any);
     }
-    row.totalForecast = (row.periods || []).reduce((sum, p) => sum + (p.amount || 0), 0);
 
     this.saving = true;
     this.savingCellKey = this.cellKey(row, periodKey);
     this.error = null;
 
     this.forecastService.updateForecastCell(this.projectId, {
+      financeEntryId: row.financeEntryId,
       wbsCode: row.wbsCode,
       periodKey,
       amount
@@ -275,24 +323,40 @@ export class GmProjectForecastPageComponent implements OnInit {
       },
       error: (err) => {
         console.error(err);
-        this.error = 'Failed to update forecast value.';
+        this.error = this.i18n.error(err, 'gm.forecast.failedUpdateForecastValue');
         this.saving = false;
         this.savingCellKey = null;
-        if (cell) {
-          cell.amount = previousAmount;
-          row.totalForecast = (row.periods || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-        }
+        if (cell) cell.amount = previousAmount;
       }
     });
   }
 
-  updateLevel(row: ForecastRow): void {
-    this.forecastService.updateWbsLevel(this.projectId, row.financeEntryId, row.level).subscribe({
-      next: () => {},
+  canDeleteForecastEntry(row: ForecastRow): boolean {
+    return this.canWriteForecast && this.isEditableRow(row) && !!row.totalForecast;
+  }
+
+  deleteForecastEntry(row: ForecastRow): void {
+    if (!this.canDeleteForecastEntry(row)) return;
+    const confirmed = confirm(
+      `Delete forecast entry
+
+${row.wbsCode} – ${row.description}
+
+` +
+      this.i18n.t('gm.forecast.clearRowWarning')
+    );
+    if (!confirmed) return;
+    this.saving = true;
+    this.error = null;
+    this.forecastService.deleteForecastEntry(this.projectId, row.financeEntryId).subscribe({
+      next: () => {
+        this.saving = false;
+        this.loadData();
+      },
       error: (err) => {
         console.error(err);
-        this.error = 'Failed to update level.';
-        this.loadData();
+        this.error = this.i18n.error(err, 'gm.forecast.failedDeleteForecastEntry');
+        this.saving = false;
       }
     });
   }
@@ -327,24 +391,21 @@ export class GmProjectForecastPageComponent implements OnInit {
   }
 
   onWbsScroll(event: Event): void {
-    if (this.isScrolling) return;
-    this.isScrolling = true;
-    const wbsBody = this.wbsBody.nativeElement;
-    const calBody = this.calBody.nativeElement;
-    calBody.scrollTop = wbsBody.scrollTop;
-    requestAnimationFrame(() => { this.isScrolling = false; });
+    const source = this.wbsBody.nativeElement;
+    const target = this.calBody.nativeElement;
+    if (target.scrollTop !== source.scrollTop) target.scrollTop = source.scrollTop;
+    this.wbsHeader.nativeElement.scrollLeft = source.scrollLeft;
   }
 
   onCalScroll(event: Event): void {
-    if (this.isScrolling) return;
-    this.isScrolling = true;
-    const wbsBody = this.wbsBody.nativeElement;
-    const calBody = this.calBody.nativeElement;
-    wbsBody.scrollTop = calBody.scrollTop;
-    requestAnimationFrame(() => { this.isScrolling = false; });
+    const source = this.calBody.nativeElement;
+    const target = this.wbsBody.nativeElement;
+    if (target.scrollTop !== source.scrollTop) target.scrollTop = source.scrollTop;
+    this.calHeader.nativeElement.scrollLeft = source.scrollLeft;
   }
 
   onLinkedWbsChange(row: ForecastRow): void {
+    if (this.getRowType(row) !== 'HOUR') return;
     this.saving = true;
     this.forecastService.updateLinkedScheduleWbs(this.projectId, row.financeEntryId, row.linkedScheduleWbs || null).subscribe({
       next: () => {
@@ -353,7 +414,7 @@ export class GmProjectForecastPageComponent implements OnInit {
       },
       error: (err: any) => {
         console.error(err);
-        this.error = 'Failed to update linked task.';
+        this.error = this.i18n.t('gm.forecast.failedUpdateLinkedTask');
         this.saving = false;
       }
     });

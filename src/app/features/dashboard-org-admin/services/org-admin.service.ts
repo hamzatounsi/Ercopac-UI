@@ -1,9 +1,9 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_ADMIN_URL, API_AUTH_URL, API_BASE_URL, API_ORG_ADMIN_URL } from 'src/app/core/config/api.config';
 import {
-  ApiErrorBody,
+  OrganisationOption,
   CustomerConfig,
   OrganisationAdminOverview,
   OrganisationDepartment,
@@ -13,6 +13,7 @@ import {
   OrganisationUser,
   PageResponse,
   PasswordResetRequest,
+  SaveCustomerUser,
   ProjectCategoryConfig,
   ProjectTypeConfig,
   SaveCustomerConfig,
@@ -97,6 +98,7 @@ export class OrgAdminService {
       employeeCode: payload.employeeCode,
       jobTitle: payload.jobTitle,
       active: payload.active,
+      organisationId: payload.organisationId,
       role: payload.roles && payload.roles.length > 0 ? payload.roles[0] : null
     };
 
@@ -110,6 +112,48 @@ export class OrgAdminService {
 
   updateUserStatus(id: number, active: boolean): Observable<OrganisationUser> {
     return this.http.patch<OrganisationUser>(`${this.baseUrl}/users/${id}/status`, { active });
+  }
+
+  // Customer users (CUSTOMER accounts, Ticketing only)
+  getCustomerUsers(filters: {
+    search?: string;
+    customerId?: number | null;
+    active?: boolean | null;
+    page?: number;
+    size?: number;
+    sort?: string;
+    direction?: 'asc' | 'desc';
+  }): Observable<PageResponse<OrganisationUser>> {
+    let params = new HttpParams()
+      .set('page', String(filters.page ?? 0))
+      .set('size', String(filters.size ?? 20))
+      .set('sort', filters.sort ?? 'fullName')
+      .set('direction', filters.direction ?? 'asc');
+
+    if (filters.search?.trim()) params = params.set('search', filters.search.trim());
+    if (filters.customerId != null) params = params.set('customerId', String(filters.customerId));
+    if (filters.active != null) params = params.set('active', String(filters.active));
+
+    return this.http.get<PageResponse<OrganisationUser>>(`${this.baseUrl}/customer-users`, { params });
+  }
+
+  createCustomerUser(payload: SaveCustomerUser & { password: string }): Observable<OrganisationUser> {
+    return this.http.post<OrganisationUser>(`${this.baseUrl}/customer-users`, payload);
+  }
+
+  /** The password is sent only when a new one was typed. */
+  updateCustomerUser(id: number, payload: SaveCustomerUser): Observable<OrganisationUser> {
+    const { password, ...rest } = payload;
+    const body = password && password.trim() ? { ...rest, password: password.trim() } : rest;
+    return this.http.put<OrganisationUser>(`${this.baseUrl}/customer-users/${id}`, body);
+  }
+
+  updateCustomerUserStatus(id: number, active: boolean): Observable<OrganisationUser> {
+    return this.http.patch<OrganisationUser>(`${this.baseUrl}/customer-users/${id}/status`, { active });
+  }
+
+  deleteCustomerUser(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/customer-users/${id}`);
   }
 
   getDepartments(): Observable<OrganisationDepartment[]> {
@@ -142,6 +186,10 @@ export class OrgAdminService {
 
   deleteDepartment(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/departments/${id}`);
+  }
+
+  getOrganisations(): Observable<OrganisationOption[]> {
+    return this.http.get<OrganisationOption[]>(`${this.baseUrl}/organisations`);
   }
 
   getRoles(): Observable<OrganisationRoleSummary[]> {
@@ -217,14 +265,3 @@ export class OrgAdminService {
   }
 }
 
-export function adminErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const body = error.error as ApiErrorBody | string | null;
-    if (typeof body === 'object' && body?.message) return body.message;
-    if (error.status === 0) return 'The administration service is unavailable. Try again shortly.';
-    if (error.status === 403) return 'You do not have permission to perform this action.';
-    if (error.status === 404) return 'The requested item no longer exists.';
-    if (error.status === 409) return 'The change conflicts with existing organisation data.';
-  }
-  return fallback;
-}

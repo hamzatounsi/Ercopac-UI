@@ -4,14 +4,17 @@ import { Chart } from 'chart.js/auto';
 import * as XLSX from 'xlsx';
 import { GmDashboardService } from '../../services/gm-dashboard.service';
 import { GmFinanceService } from '../../services/gm-finance.service';
-import { FinanceEntry, FinanceSummary, FinanceSettings, FinanceWbsTemplateRow, FinanceWbsRowType, Department, AppUser } from '../../models/finance-settings.model';
+import { FinanceEntry, FinanceImportResult, FinanceSummary, FinanceSettings, FinanceWbsTemplateRow, FinanceWbsRowType, Department, AppUser } from '../../models/finance-settings.model';
+import { PermissionService } from 'src/app/core/services/PermissionService';
+import { ChartThemeService } from 'src/app/core/services/chart-theme.service';
 import { HttpClient } from '@angular/common/http';
 import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { skip, takeUntil } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { assertSpreadsheetFile, assertSpreadsheetRowLimit, assertValidWorkbook } from 'src/app/core/utils/spreadsheet-import.utils';
+import { I18nService } from 'src/app/core/i18n/i18n.service';
 
-type SettingsTab = 'wbs' | 'import' | 'payments';
+type SettingsTab = 'wbs' | 'import' | 'payments' | 'forecast';
 
 @Component({
   selector: 'app-gm-project-finance-page',
@@ -22,11 +25,13 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   @ViewChild('donutChart') donutChartRef!: ElementRef;
   @ViewChild('barChart') barChartRef!: ElementRef;
   @ViewChild('settingsOverlayRef') settingsOverlayRef?: ElementRef<HTMLElement>;
+  @ViewChild('cashFlowChart') cashFlowChartRef!: ElementRef; // ✅ NOUVEAU
   
   private settingsOverlayHomeParent: HTMLElement | null = null;
   private settingsOverlayHomeNextSibling: Node | null = null;
   private donutChart?: Chart;
   private barChart?: Chart;
+  private cashFlowChart?: Chart; // ✅ NOUVEAU
   private chartCreationTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly destroy$ = new Subject<void>();
   private destroyed = false;
@@ -35,6 +40,9 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   loading = false;
   saving = false;
   error: string | null = null;
+  actionError: string | null = null;
+  actionMessage: string | null = null;
+  canWriteFinance = false;
 
   rows: FinanceEntry[] = [];
   filteredRows: FinanceEntry[] = [];
@@ -62,7 +70,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   };
 
   importLoading = false;
-  importReplaceExisting = true;
+  importReplaceExisting = false;
   importPreviewRows: FinanceWbsTemplateRow[] = [];
   importMessage: string | null = null;
   importDragOver = false;
@@ -89,18 +97,43 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   };
   paymentSaving = false;
 
-  constructor(
+  // ==========================================
+  // ✅ MODULE FORECAST BASELINE
+  // ==========================================
+  forecastBaseline: any = {
+    projectId: 0,
+    projectName: '',
+    hasBaseline: false,
+    baselineDate: null,
+    totalBaselineForecast: 0,
+    totalCurrentForecast: 0,
+    totalVariance: 0,
+    rows: []
+  };
+  forecastBaselineLoading = false;
+
+  constructor(private readonly i18n: I18nService, 
     private route: ActivatedRoute,
     private financeService: GmFinanceService,
     private dashboardService: GmDashboardService,
     private renderer: Renderer2,
-    private http: HttpClient
+    private http: HttpClient,
+    private permissionService: PermissionService,
+    private chartTheme: ChartThemeService
   ) {}
 
   ngOnInit(): void {
     this.projectId = Number(this.route.snapshot.paramMap.get('id'));
     this.loadProjectName();
     this.loadData();
+    this.permissionService.permissions$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.canWriteFinance = this.permissionService.canWrite('FINANCE');
+    });
+    this.permissionService.loadPermissions();
+    this.chartTheme.changes$.pipe(skip(1), takeUntil(this.destroy$)).subscribe(() => {
+      this.scheduleChartRender();
+      if (this.cashFlowChart) this.createCashFlowChart();
+    });
   }
 
   ngOnDestroy(): void {
@@ -113,8 +146,10 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     }
     this.donutChart?.destroy();
     this.barChart?.destroy();
+    this.cashFlowChart?.destroy(); // ✅ NOUVEAU
     this.donutChart = undefined;
     this.barChart = undefined;
+    this.cashFlowChart = undefined; // ✅ NOUVEAU
 
     const overlay = this.settingsOverlayRef?.nativeElement;
     if (overlay && overlay.parentElement === document.body) {
@@ -145,10 +180,10 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
             this.loading = false;
             this.scheduleChartRender();
           },
-          error: () => { this.error = 'Failed to load finance summary.'; this.loading = false; }
+          error: () => { this.error = this.i18n.t('gm.finance.failedLoadFinanceSummary'); this.loading = false; }
         });
       },
-      error: () => { this.error = 'Failed to load finance data.'; this.loading = false; }
+      error: () => { this.error = this.i18n.t('gm.finance.failedLoadFinanceData'); this.loading = false; }
     });
   }
 
@@ -182,25 +217,35 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: this.currency, maximumFractionDigits: 0 }).format(value);
   }
 
-  getVarianceClass(v: number | null | undefined): string { if (!v) return ''; return v > 0 ? 'pos' : 'neg'; }
+  getVarianceClass(v: number | null | undefined): string { 
+    if (!v) return ''; 
+    return v > 0 ? 'pos' : 'neg'; 
+  }
+
+  getForecastVarianceClass(v: number | null | undefined): string { 
+    if (!v) return ''; 
+    return v > 0 ? 'neg' : 'pos'; 
+  }
+
   getCpiClass(cpi: number | null | undefined): string { if (!cpi) return ''; return cpi >= 1 ? 'cpi-good' : 'cpi-bad'; }
   getProgressClass(p: number | null | undefined): string { if (!p) return ''; if (p < 50) return 'good'; if (p < 80) return 'warn'; return 'bad'; }
 
   createCharts(): void {
     if (this.destroyed || !this.summary || !this.donutChartRef?.nativeElement || !this.barChartRef?.nativeElement) return;
     const s = this.summary;
+    const palette = this.chartTheme.applyDefaults(Chart);
     this.donutChart?.destroy();
     this.barChart?.destroy();
 
     this.donutChart = new Chart(this.donutChartRef.nativeElement, {
       type: 'doughnut',
-      data: { labels: ['Actual Cost', 'Forecast'], datasets: [{ data: [s.totalActualCost, s.totalForecast] }] },
+      data: { labels: [this.i18n.t('gm.finance.chart.actualCost'), this.i18n.t('gm.finance.chart.forecast')], datasets: [{ data: [s.totalActualCost, s.totalForecast], backgroundColor: palette.series.slice(0, 2), borderColor: palette.surface }] },
       options: { responsive: true, maintainAspectRatio: false }
     });
 
     this.barChart = new Chart(this.barChartRef.nativeElement, {
       type: 'bar',
-      data: { labels: ['Budget', 'EAC', 'Variance'], datasets: [{ label: 'Project Cost', data: [s.totalBudget, s.totalEac, s.totalVariance] }] },
+      data: { labels: [this.i18n.t('gm.finance.chart.budget'), 'EAC', this.i18n.t('gm.finance.chart.variance')], datasets: [{ label: this.i18n.t('gm.finance.chart.projectCost'), data: [s.totalBudget, s.totalEac, s.totalVariance], backgroundColor: palette.series[0] }] },
       options: { responsive: true, maintainAspectRatio: false }
     });
   }
@@ -221,12 +266,12 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     const file = input.files?.[0];
     if (!file) return;
     try { assertSpreadsheetFile(file, ['.xlsx', '.xls']); }
-    catch (error) { this.error = error instanceof Error ? error.message : 'Invalid or unsupported spreadsheet file.'; input.value = ''; return; }
+    catch (error) { this.error = error instanceof Error ? error.message : this.i18n.t('gm.finance.invalidSpreadsheet'); input.value = ''; return; }
     const reader = new FileReader();
     reader.onload = (e: ProgressEvent<FileReader>) => {
       try {
         const binary = e.target?.result;
-        if (!binary) throw new Error('Invalid or unsupported spreadsheet file.');
+        if (!binary) throw new Error(this.i18n.t('gm.finance.invalidUnsupportedSpreadsheetFile'));
         const workbook = XLSX.read(binary, { type: 'binary' });
         const sheet = workbook.Sheets[assertValidWorkbook(workbook)];
         const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" }) as any[][];
@@ -236,28 +281,28 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
           const rowStr = rawData[i].map(cell => String(cell).trim().toLowerCase()).join(" ");
           if (rowStr.includes("wbs") && rowStr.includes("description")) { headerRowIndex = i; break; }
         }
-        if (headerRowIndex < 0) throw new Error('Finance spreadsheet must include WBS and Description headers.');
+        if (headerRowIndex < 0) throw new Error(this.i18n.t('gm.finance.financeSpreadsheetMustInclude'));
         const data = XLSX.utils.sheet_to_json(sheet, { range: headerRowIndex, defval: "" }) as any[];
         assertSpreadsheetRowLimit(data);
         this.importFinance(data);
       } catch (error) {
-        this.error = error instanceof Error ? error.message : 'Invalid or unsupported spreadsheet file.';
+        this.error = error instanceof Error ? error.message : this.i18n.t('gm.finance.invalidUnsupportedSpreadsheetFile');
       }
     };
     reader.readAsBinaryString(file);
   }
 
   importFinance(rows: any[]): void {
-    if (!rows || rows.length === 0) { this.error = 'Excel file is empty.'; return; }
-    try { assertSpreadsheetRowLimit(rows); } catch (error) { this.error = error instanceof Error ? error.message : 'Invalid or unsupported spreadsheet file.'; return; }
+    if (!rows || rows.length === 0) { this.error = this.i18n.t('gm.finance.excelFileEmpty'); return; }
+    try { assertSpreadsheetRowLimit(rows); } catch (error) { this.error = error instanceof Error ? error.message : this.i18n.t('gm.finance.invalidUnsupportedSpreadsheetFile'); return; }
     const safeNumber = (val: any): number => {
       if (val === null || val === undefined || val === '') return 0;
       if (typeof val === 'number') {
-        if (!Number.isFinite(val)) throw new Error('Finance spreadsheet contains an invalid number.');
+        if (!Number.isFinite(val)) throw new Error(this.i18n.t('gm.finance.financeSpreadsheetContainsInvalid'));
         return val;
       }
       const parsed = Number(String(val).replace(/,/g, '').trim());
-      if (!Number.isFinite(parsed)) throw new Error('Finance spreadsheet contains an invalid number.');
+      if (!Number.isFinite(parsed)) throw new Error(this.i18n.t('gm.finance.financeSpreadsheetContainsInvalid'));
       return parsed;
     };
     const getValue = (row: any, keys: string[]) => {
@@ -275,16 +320,35 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
       return '';
     };
     const mapped = rows.map((r, index) => {
-      if (!r || typeof r !== 'object') throw new Error(`Finance row ${index + 1} is malformed.`);
+      if (!r || typeof r !== 'object') throw new Error(this.i18n.t('gm.finance.financeRowMalformed', { value: index + 1 }));
       const wbsCode = getStr(r, ['WBS', 'wbs', 'wbsCode']);
       const description = getStr(r, ['Description', 'description', 'DESCRIPTION']);
       const level = Number(r['LEVEL'] ?? r['Level'] ?? r['level'] ?? r['LVL'] ?? 1);
-      if (!wbsCode || !description || !Number.isInteger(level) || level < 1) throw new Error(`Finance row ${index + 1} is invalid.`);
+      if (!wbsCode || !description || !Number.isInteger(level) || level < 1) throw new Error(this.i18n.t('gm.finance.financeRowInvalid', { value: index + 1 }));
       return { wbsCode, description, level, sales: safeNumber(getValue(r, ['Sales', 'sales'])), budget: safeNumber(getValue(r, ['Budget', 'budget', 'Budjet', 'budjet'])), costReserve: safeNumber(getValue(r, ['CR', 'cr', 'Cost Reserve'])), updatedBudget: safeNumber(getValue(r, ['Updated budget', 'Updated budjet', 'updatedBudget', 'updated_budget'])), commitment: safeNumber(getValue(r, ['Commitment', 'commitment', 'COMMITMENT'])), actualCost: safeNumber(getValue(r, ['Actual', 'actual', 'ACTUAL', 'Actual Cost'])), forecast: safeNumber(getValue(r, ['Forecast', 'Forcast', 'forecast', 'FORECAST'])), ownerName: getStr(r, ['Owner', 'ownerName', 'OWNER']) };
     });
-    this.financeService.importFinance(this.projectId, mapped).subscribe({
-      next: () => { this.loadData(); this.error = null; },
-      error: () => { this.error = 'Failed to import finance file.'; }
+    this.sendFinanceImport(mapped, false);
+  }
+
+  // Existing values are never replaced silently: the backend answers 409 with the list and the user decides.
+  private sendFinanceImport(rows: any[], overwrite: boolean): void {
+    this.actionError = null;
+    this.actionMessage = null;
+    this.financeService.importFinance(this.projectId, rows, overwrite).subscribe({
+      next: (result: FinanceImportResult) => {
+        this.error = null;
+        this.actionMessage = [this.i18n.t('gm.finance.importCompleted', { updated: result?.updatedRows ?? 0, unchanged: result?.unchangedRows ?? 0 }),
+          ...(result?.messages ?? [])].join(' ');
+        this.loadData();
+      },
+      error: (err) => {
+        const message = this.i18n.error(err, 'gm.finance.failedImportFinanceFile');
+        if (err?.status === 409 && !overwrite && confirm(this.i18n.t('gm.finance.overwriteTheseExistingValues', { message }))) {
+          this.sendFinanceImport(rows, true);
+          return;
+        }
+        this.actionError = message;
+      }
     });
   }
 
@@ -292,7 +356,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.financeService.recalculateLabour(this.projectId).subscribe({
       next: () => this.loadData(),
-      error: () => { this.error = 'Failed to recalculate finance.'; this.loading = false; }
+      error: () => { this.error = this.i18n.t('gm.finance.failedRecalculateFinance'); this.loading = false; }
     });
   }
 
@@ -317,10 +381,11 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
         this.loadDepartments();
         this.loadResourceTypes();
         this.loadPaymentSchedule();
+        this.loadForecastBaseline();
       },
       error: (err) => {
         this.settingsLoading = false;
-        this.settingsError = err?.status === 404 ? 'Finance settings endpoint not found.' : 'Failed to load finance settings.';
+        this.settingsError = this.i18n.t(err?.status === 404 ? 'gm.finance.settingsEndpointNotFound' : 'gm.finance.failedLoadSettings');
       }
     });
   }
@@ -357,7 +422,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.settingsError = null;
     const codes = this.financeSettings.templateRows.map(r => r.codeTemplate ? r.codeTemplate.trim().toLowerCase() : '');
     if (codes.length !== new Set(codes).size) {
-      this.settingsError = 'Validation Error: All WBS Codes must be unique.';
+      this.settingsError = this.i18n.t('gm.finance.validationErrorAllWbs');
       return;
     }
     this.settingsSaving = true;
@@ -370,14 +435,15 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
           templateRows: [...(saved.templateRows ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
         };
         this.settingsSaving = false;
+        this.loadData();
       },
-      error: () => { this.settingsSaving = false; this.settingsError = 'Failed to save finance settings.'; }
+      error: (err) => { this.settingsSaving = false; this.settingsError = this.i18n.error(err, 'gm.finance.failedSaveFinanceSettings'); }
     });
   }
 
   applyTemplateToCurrentProject(): void {
     if (this.financeSettings.templateRows.length === 0) {
-      this.settingsError = 'Please add at least one WBS row before applying.';
+      this.settingsError = this.i18n.t('gm.finance.pleaseAddLeastOne');
       return;
     }
     this.applyLoading = true;
@@ -387,12 +453,12 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.financeService.applyFinanceTemplateToCurrentProject(this.projectId).subscribe({
       next: (result) => {
         this.applyLoading = false;
-        this.applyResultMessage = `✅ WBS applied successfully to "${this.projectName}" - ${result?.rowsGenerated ?? 0} rows generated.`;
+        this.applyResultMessage = this.i18n.t('gm.finance.wbsAppliedSuccessfullyRows', { projectName: this.projectName, rowsGenerated: result?.rowsGenerated ?? 0 });
         this.loadData();
       },
-      error: () => {
+      error: (err) => {
         this.applyLoading = false;
-        this.settingsError = 'Failed to apply finance template to current project.';
+        this.settingsError = this.i18n.error(err, 'gm.finance.failedApplyFinanceTemplate');
       }
     });
   }
@@ -404,13 +470,31 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   addTemplateRow(): void {
     const nextSort = this.financeSettings.templateRows.length + 1;
     this.financeSettings.templateRows.push({
-      sortOrder: nextSort, level: 1, codeTemplate: 'xxx25-NEW', description: 'New Row', type: 'COST',
+      sortOrder: nextSort, level: 1, codeTemplate: 'xxx25-NEW', description: this.i18n.t('gm.finance.newRow'), type: 'COST',
       departmentId: null, departmentName: null, ownerId: null, ownerName: null, ownerKey: null, hourRate: null, resourceType: null
     });
   }
 
   removeTemplateRow(index: number): void {
+    const row = this.financeSettings.templateRows[index];
+    const confirmed = confirm(
+      `Delete WBS node
+
+${row?.codeTemplate ?? ''} – ${row?.description ?? ''}
+
+` +
+      this.i18n.t('gm.finance.removeTemplateRowWarning')
+    );
+    if (!confirmed) return;
     this.financeSettings.templateRows.splice(index, 1);
+    this.normalizeTemplateSortOrder();
+  }
+
+  moveTemplateRow(index: number, direction: -1 | 1): void {
+    const target = index + direction;
+    if (target < 0 || target >= this.financeSettings.templateRows.length) return;
+    const rows = this.financeSettings.templateRows;
+    [rows[index], rows[target]] = [rows[target], rows[index]];
     this.normalizeTemplateSortOrder();
   }
 
@@ -422,7 +506,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.loadingDepartments = true;
     this.http.get<Department[]>(`${environment.apiUrl}/departments`).subscribe({
       next: (depts) => { this.departments = depts; this.loadingDepartments = false; },
-      error: () => { this.loadingDepartments = false; this.settingsError = 'Failed to load departments.'; }
+      error: () => { this.loadingDepartments = false; this.settingsError = this.i18n.t('gm.finance.failedLoadDepartments'); }
     });
   }
 
@@ -466,7 +550,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     const file = event.dataTransfer?.files?.[0];
     if (!file) return;
     const isAllowed = ['.json', '.csv', '.xlsx', '.xls', '.ods'].some(ext => file.name.toLowerCase().endsWith(ext));
-    if (!isAllowed) { this.settingsError = 'Only JSON, CSV, or Excel files are accepted.'; return; }
+    if (!isAllowed) { this.settingsError = this.i18n.t('gm.finance.onlyJsonCsvExcel'); return; }
     this.processWbsTemplateFile(file);
   }
 
@@ -475,11 +559,11 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.settingsError = null;
     const fileName = file.name.toLowerCase();
     try { assertSpreadsheetFile(file, ['.json', '.csv', '.xlsx', '.xls', '.ods']); }
-    catch (error) { this.settingsError = error instanceof Error ? error.message : 'Invalid or unsupported spreadsheet file.'; return; }
+    catch (error) { this.settingsError = error instanceof Error ? error.message : this.i18n.t('gm.finance.invalidUnsupportedSpreadsheetFile'); return; }
     if (fileName.endsWith('.json')) this.readWbsJson(file);
     else if (fileName.endsWith('.csv')) this.readWbsCsv(file);
     else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.ods')) this.readWbsExcel(file);
-    else this.settingsError = 'Unsupported file type.';
+    else this.settingsError = this.i18n.t('gm.finance.unsupportedFileType');
   }
 
   loadOdsTemplate(): void {
@@ -489,10 +573,10 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.financeService.loadOdsTemplate().subscribe({
       next: (rows) => {
         this.importPreviewRows = this.normalizeImportedWbsRows(rows ?? []);
-        this.importMessage = `${this.importPreviewRows.length} WBS rows loaded.`;
+        this.importMessage = this.i18n.t('gm.finance.wbsRowsLoaded', { count: this.importPreviewRows.length });
         this.odsTemplateLoading = false;
       },
-      error: () => { this.odsTemplateLoading = false; this.settingsError = 'Failed to load the standard ODS template.'; }
+      error: () => { this.odsTemplateLoading = false; this.settingsError = this.i18n.t('gm.finance.failedLoadStandardOds'); }
     });
   }
 
@@ -503,9 +587,9 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
         const parsed = JSON.parse(String(reader.result));
         this.importPreviewRows = this.normalizeImportedWbsRows(Array.isArray(parsed) ? parsed : parsed.rows);
         assertSpreadsheetRowLimit(this.importPreviewRows);
-        if (!this.importPreviewRows.length) throw new Error('WBS file is empty or malformed.');
-        this.importMessage = `${this.importPreviewRows.length} WBS rows ready to import.`;
-      } catch (err: any) { this.settingsError = `Import Error: ${err.message}`; this.importPreviewRows = []; }
+        if (!this.importPreviewRows.length) throw new Error(this.i18n.t('gm.finance.wbsFileEmptyMalformed'));
+        this.importMessage = this.i18n.t('gm.finance.wbsRowsReadyImport', { count: this.importPreviewRows.length });
+      } catch (err: any) { this.settingsError = this.i18n.t('gm.finance.importError', { message: err.message }); this.importPreviewRows = []; }
     };
     reader.readAsText(file);
   }
@@ -519,9 +603,9 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
         const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' }) as any[];
         assertSpreadsheetRowLimit(rows);
         this.importPreviewRows = this.normalizeImportedWbsRows(rows);
-        if (!this.importPreviewRows.length) throw new Error('WBS file is empty or malformed.');
-        this.importMessage = `${this.importPreviewRows.length} WBS rows ready to import.`;
-      } catch (err: any) { this.settingsError = `Import Error: ${err.message}`; this.importPreviewRows = []; }
+        if (!this.importPreviewRows.length) throw new Error(this.i18n.t('gm.finance.wbsFileEmptyMalformed'));
+        this.importMessage = this.i18n.t('gm.finance.wbsRowsReadyImport', { count: this.importPreviewRows.length });
+      } catch (err: any) { this.settingsError = this.i18n.t('gm.finance.importError', { message: err.message }); this.importPreviewRows = []; }
     };
     reader.readAsText(file);
   }
@@ -535,21 +619,21 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
         const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' }) as any[];
         assertSpreadsheetRowLimit(rows);
         this.importPreviewRows = this.normalizeImportedWbsRows(rows);
-        if (!this.importPreviewRows.length) throw new Error('WBS file is empty or malformed.');
-        this.importMessage = `${this.importPreviewRows.length} WBS rows ready to import.`;
-      } catch (err: any) { this.settingsError = `Import Error: ${err.message}`; this.importPreviewRows = []; }
+        if (!this.importPreviewRows.length) throw new Error(this.i18n.t('gm.finance.wbsFileEmptyMalformed'));
+        this.importMessage = this.i18n.t('gm.finance.wbsRowsReadyImport', { count: this.importPreviewRows.length });
+      } catch (err: any) { this.settingsError = this.i18n.t('gm.finance.importError', { message: err.message }); this.importPreviewRows = []; }
     };
     reader.readAsBinaryString(file);
   }
 
   private normalizeImportedWbsRows(rows: any[]): FinanceWbsTemplateRow[] {
-    if (!Array.isArray(rows)) throw new Error('WBS file contains malformed rows.');
+    if (!Array.isArray(rows)) throw new Error(this.i18n.t('gm.finance.wbsFileContainsMalformed'));
     return rows.map((r, index) => {
-      if (!r || typeof r !== 'object') throw new Error(`WBS row ${index + 1} is malformed.`);
+      if (!r || typeof r !== 'object') throw new Error(this.i18n.t('gm.finance.wbsRowMalformed', { value: index + 1 }));
       const codeTemplate = String(r['WBS CODE'] ?? r['WBS'] ?? r['Code'] ?? r['codeTemplate'] ?? r['wbsCode'] ?? '').trim();
       const description = String(r['DESCRIPTION'] ?? r['Description'] ?? r['description'] ?? '').trim();
       const level = Number(r['LVL'] ?? r['Level'] ?? r['LEVEL'] ?? r['level'] ?? this.detectWbsLevel(codeTemplate));
-      if (!codeTemplate || !description || !Number.isInteger(level) || level < 1) throw new Error(`WBS row ${index + 1} is invalid.`);
+      if (!codeTemplate || !description || !Number.isInteger(level) || level < 1) throw new Error(this.i18n.t('gm.finance.wbsRowInvalid', { value: index + 1 }));
       const explicitTypeRaw = r['TYPE'] ?? r['Type'] ?? r['type'] ?? 'COST';
       const upper = String(explicitTypeRaw).toUpperCase().trim();
       let type: FinanceWbsRowType = 'COST';
@@ -575,7 +659,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
   }
 
   confirmImportWbsTemplate(): void {
-    if (this.importPreviewRows.length === 0) { this.settingsError = 'Please select a valid WBS file first.'; return; }
+    if (this.importPreviewRows.length === 0) { this.settingsError = this.i18n.t('gm.finance.pleaseSelectValidWbs'); return; }
     this.importLoading = true;
     this.settingsError = null;
     
@@ -586,33 +670,55 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
           templateRows: [...(saved.templateRows ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
         };
         this.importLoading = false;
-        this.importMessage = `Imported ${this.financeSettings.templateRows.length} WBS template rows successfully.`;
+        this.importMessage = this.i18n.t('gm.finance.importedWbsTemplateRows', { count: this.financeSettings.templateRows.length });
         this.activeSettingsTab = 'wbs';
+        this.loadData();
       },
-      error: () => { this.importLoading = false; this.settingsError = 'Failed to import WBS template.'; }
+      error: (err) => { this.importLoading = false; this.settingsError = this.i18n.error(err, 'gm.finance.failedImportWbsTemplate'); }
     });
   }
 
   updateForecast(row: FinanceEntry, newValue: string | number): void {
+    if (!this.isForecastEditable(row)) return;
     const parsed = Number(newValue);
     if (Number.isNaN(parsed) || parsed < 0 || parsed === row.forecast) return;
     const previous = row.forecast;
     row.forecast = parsed;
     this.financeService.updateForecastValue(this.projectId, row.id, parsed).subscribe({
-      next: (updated) => {
-        const idx = this.rows.findIndex(r => r.id === updated.id);
-        if (idx !== -1) this.rows[idx] = updated;
-        this.applyFilters();
-        this.financeService.getFinanceSummary(this.projectId).subscribe({ next: (summary) => { this.summary = summary; this.createCharts(); } });
+      next: () => {
+        this.loadData();
       },
-      error: () => { row.forecast = previous; this.error = 'Failed to update forecast.'; }
+      error: (err) => { row.forecast = previous; this.actionError = this.i18n.error(err, 'gm.finance.failedUpdateForecast'); }
+    });
+  }
+
+  isFinanceLeaf(row: FinanceEntry): boolean {
+    return row.leaf ?? !this.rows.some(candidate => candidate.parentId === row.id);
+  }
+
+  // HOUR rows are forecast in hours on the Forecast page; parents are calculated
+  isForecastEditable(row: FinanceEntry): boolean {
+    return this.canWriteFinance && this.isFinanceLeaf(row) && row.rowType !== 'HOUR';
+  }
+
+  deleteWbsNode(row: FinanceEntry): void {
+    if (!this.canWriteFinance) return;
+    const confirmed = confirm(
+      this.i18n.t('gm.finance.deleteWbsNodeConfirm', { code: row.wbsCode, description: row.description })
+    );
+    if (!confirmed) return;
+    this.actionError = null;
+    this.actionMessage = null;
+    this.financeService.deleteWbsNode(this.projectId, row.id).subscribe({
+      next: () => this.loadData(),
+      error: (err) => { this.actionError = this.i18n.error(err, 'gm.finance.failedDeleteWbsNode'); }
     });
   }
 
   connectErp(): void {
     this.erpConnecting = true;
     this.error = null;
-    setTimeout(() => { this.erpConnecting = false; this.error = 'ERP connection is not configured yet.'; }, 600);
+    setTimeout(() => { this.erpConnecting = false; this.error = this.i18n.t('gm.finance.erpConnectionConfiguredYet'); }, 600);
   }
 
   // ==========================================
@@ -623,6 +729,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     this.financeService.getPaymentSchedule(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
       next: (data: any) => {
         this.paymentSchedule = data;
+        setTimeout(() => this.createCashFlowChart(), 100); // ✅ AJOUTÉ
       },
       error: (err: any) => {
         this.paymentSchedule = {
@@ -682,7 +789,7 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
 
   savePaymentSchedule(): void {
     if (this.paymentSchedule.totalPercentage !== 100) {
-      this.settingsError = 'Payment percentages must sum to exactly 100%.';
+      this.settingsError = this.i18n.t('gm.finance.paymentPercentagesMustSum');
       return;
     }
     this.paymentSaving = true;
@@ -702,10 +809,11 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
         this.paymentSchedule = data;
         this.paymentSaving = false;
         this.settingsError = null;
+        setTimeout(() => this.createCashFlowChart(), 100); // ✅ AJOUTÉ
       },
       error: (err: any) => {
         this.paymentSaving = false;
-        this.settingsError = err.error?.message || 'Failed to save payment schedule.';
+        this.settingsError = this.i18n.error(err, 'gm.finance.failedSavePaymentSchedule');
       }
     });
   }
@@ -729,5 +837,204 @@ export class GmProjectFinancePageComponent implements OnInit, OnDestroy {
     link.href = URL.createObjectURL(blob);
     link.download = `payments-${this.projectName.replace(/\s+/g, '_')}.csv`;
     link.click();
+  }
+
+  // ==========================================
+  // ✅ MODULE FORECAST BASELINE - MÉTHODES
+  // ==========================================
+
+  loadForecastBaseline(): void {
+    this.forecastBaselineLoading = true;
+    this.financeService.getForecastBaseline(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data: any) => {
+        this.forecastBaseline = data;
+        this.forecastBaselineLoading = false;
+      },
+      error: (err: any) => {
+        this.forecastBaselineLoading = false;
+        this.settingsError = this.i18n.t('gm.finance.failedLoadForecastBaseline');
+      }
+    });
+  }
+
+  onSetBaseline(): void {
+    if (!confirm(this.i18n.t('gm.finance.willCaptureCurrentForecast'))) return;
+    this.forecastBaselineLoading = true;
+    this.financeService.setForecastBaseline(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data: any) => {
+        this.forecastBaseline = data;
+        this.forecastBaselineLoading = false;
+      },
+      error: (err: any) => {
+        this.forecastBaselineLoading = false;
+        this.settingsError = this.i18n.t('gm.finance.failedSetBaseline');
+      }
+    });
+  }
+
+  onResetBaseline(): void {
+    if (!confirm(this.i18n.t('gm.finance.willDeleteCurrentBaseline'))) return;
+    this.forecastBaselineLoading = true;
+    this.financeService.resetForecastBaseline(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data: any) => {
+        this.forecastBaseline = data;
+        this.forecastBaselineLoading = false;
+      },
+      error: (err: any) => {
+        this.forecastBaselineLoading = false;
+        this.settingsError = this.i18n.t('gm.finance.failedResetBaseline');
+      }
+    });
+  }
+
+  exportForecastBaselineCSV(): void {
+    if (!this.forecastBaseline.rows.length) return;
+    const headers = ['WBS Code', 'Description', 'Level', 'Baseline Forecast', 'Current Forecast', 'Variance', 'Variance %'];
+    const rows = this.forecastBaseline.rows.map((r: any) => [
+      r.wbsCode,
+      r.description,
+      r.level,
+      r.baselineForecast || 0,
+      r.currentForecast || 0,
+      r.variance || 0,
+      r.variancePercent ? r.variancePercent.toFixed(2) + '%' : '-'
+    ]);
+    const csvContent = [headers.join(','), ...rows.map((r: any[]) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `forecast-baseline-${this.projectName.replace(/\s+/g, '_')}.csv`;
+    link.click();
+  }
+
+  // ==========================================
+  // ✅ CASH FLOW CHART - NOUVELLES MÉTHODES
+  // ==========================================
+  createCashFlowChart(): void {
+    if (!this.cashFlowChartRef?.nativeElement) return;
+    this.cashFlowChart?.destroy();
+
+    const milestones = this.paymentSchedule.milestones;
+    if (!milestones || milestones.length === 0) return;
+    const palette = this.chartTheme.applyDefaults(Chart);
+
+    const monthlyData = new Map<string, { expected: number; paid: number; date: Date }>();
+    
+    milestones.forEach((m: any) => {
+      if (!m.dueDate) return;
+      const date = new Date(m.dueDate);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      
+      if (!monthlyData.has(monthKey)) {
+        monthlyData.set(monthKey, { expected: 0, paid: 0, date });
+      }
+      
+      const value = this.calculatePaymentValueAsNumber(m.percentage);
+      if (m.status === 'PAID') {
+        monthlyData.get(monthKey)!.paid += value;
+      } else {
+        monthlyData.get(monthKey)!.expected += value;
+      }
+    });
+
+    const sortedMonths = Array.from(monthlyData.entries()).sort((a, b) => 
+      a[1].date.getTime() - b[1].date.getTime()
+    );
+
+    const labels = sortedMonths.map(([key, data]) => {
+      return new Intl.DateTimeFormat(document.documentElement.lang || 'en', { month: 'short', year: 'numeric' }).format(data.date);
+    });
+
+    const expectedValues = sortedMonths.map(([, data]) => data.expected);
+    const paidValues = sortedMonths.map(([, data]) => data.paid);
+
+    const cumulativeValues: number[] = [];
+    let cumulative = 0;
+    sortedMonths.forEach(([key, data]) => {
+      cumulative += data.expected + data.paid;
+      cumulativeValues.push(cumulative);
+    });
+
+    this.cashFlowChart = new Chart(this.cashFlowChartRef.nativeElement, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: this.i18n.t('gm.finance.chart.expected'),
+            data: expectedValues,
+            backgroundColor: palette.series[0],
+            borderRadius: 4,
+            order: 2
+          },
+          {
+            type: 'bar',
+            label: this.i18n.t('gm.finance.chart.paid'),
+            data: paidValues,
+            backgroundColor: palette.series[1],
+            borderRadius: 4,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: this.i18n.t('gm.finance.chart.cumulative'),
+            data: cumulativeValues,
+            borderColor: palette.series[2],
+            backgroundColor: palette.series[2],
+            borderWidth: 3,
+            pointBackgroundColor: palette.series[2],
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            tension: 0.1,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              // ✅ CORRECTION 1 : Conversion explicite en number pour éviter l'erreur 'null'
+              label: (context) => `${context.dataset.label}: ${this.formatCurrency(Number(context.parsed.y))}`
+            }
+          }
+        },
+        scales: {
+          x: { 
+            grid: { display: false }, 
+            ticks: { font: { size: 11 }, color: palette.muted } 
+          },
+          y: {
+            beginAtZero: true,
+            // ✅ CORRECTION 2 : Suppression de 'drawBorder' qui n'existe plus dans Chart.js v4
+            grid: { color: palette.grid }, 
+            ticks: { 
+              font: { size: 11 }, 
+              color: palette.muted, 
+              callback: (value) => this.formatCurrency(Number(value)) 
+            }
+          }
+        }
+      }
+    });
+  }
+
+  calculatePaymentValueAsNumber(percentage: number): number {
+    if (!this.paymentSchedule.salesValue || this.paymentSchedule.salesValue <= 0) return 0;
+    return (this.paymentSchedule.salesValue * percentage) / 100;
+  }
+
+  formatCurrency(value: number): string {
+    if (value >= 1000000) return `€${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `€${(value / 1000).toFixed(0)}K`;
+    return `€${value.toFixed(0)}`;
   }
 }

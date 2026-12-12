@@ -1,3 +1,5 @@
+import { AppNavButtonsComponent } from 'src/app/core/navigation/app-nav-buttons.component';
+import { ProfileMenuComponent } from 'src/app/core/navigation/profile-menu.component';
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -19,6 +21,8 @@ import { GmProjectChangeRequestsPageComponent } from './pages/gm-project-change-
 import { GmProjectActionsPageComponent } from './pages/gm-project-actions-page/gm-project-actions-page.component';
 import { ProjectumProjectHeaderComponent } from './widgets/projectum-project-header/projectum-project-header.component';
 import { ProjectumWorkspaceHeaderComponent } from './widgets/projectum-workspace-header/projectum-workspace-header.component';
+import { ProjectumNotificationsComponent } from './widgets/projectum-notifications/projectum-notifications.component';
+import { AiAnswerComponent } from './widgets/ai-answer/ai-answer.component';
 import { GmResourceManagementPageComponent } from './pages/gm-resource-management-page/gm-resource-management-page.component';
 import { HttpClientModule } from '@angular/common/http';
 import { GmAdminSettingsPageComponent } from './pages/gm-admin-settings-page/gm-admin-settings-page.component';
@@ -32,6 +36,10 @@ import { CompanyDashboardComponent } from './pages/company-dashboard/company-das
 import { ProjectPerformanceComponent } from './pages/project-performance/project-performance.component';
 
 import { MilestoneDashboardComponent } from './pages/milestone-dashboard/milestone-dashboard.component';
+import { TranslateModule } from '@ngx-translate/core';
+import { UppercaseNameDirective, UpperNamePipe } from 'src/app/core/names';
+import { CustomerSelectComponent } from 'src/app/core/customers/customer-select.component';
+import { ProjectHealthComponent } from './pages/project-health/project-health.component';
 
 
 
@@ -53,6 +61,8 @@ import { MilestoneDashboardComponent } from './pages/milestone-dashboard/milesto
     GmProjectActionsPageComponent,
     ProjectumProjectHeaderComponent,
     ProjectumWorkspaceHeaderComponent,
+    ProjectumNotificationsComponent,
+    AiAnswerComponent,
     GmResourceManagementPageComponent,
     GmAdminSettingsPageComponent,
     CategoriesTabComponent,
@@ -65,13 +75,19 @@ import { MilestoneDashboardComponent } from './pages/milestone-dashboard/milesto
     ProjectPerformanceComponent,
     
     MilestoneDashboardComponent,
+          ProjectHealthComponent,
   ],
   imports: [
+    UppercaseNameDirective,
+    UpperNamePipe,
+    CustomerSelectComponent,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
     GmDashboardRoutingModule,
-    HttpClientModule
+    HttpClientModule,
+    TranslateModule,
+    AppNavButtonsComponent, ProfileMenuComponent
   ]
 })
 export class GmDashboardModule {}
