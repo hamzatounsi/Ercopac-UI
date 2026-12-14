@@ -16,6 +16,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MilestoneService } from '../../../services/milestone.service';
 import { MilestoneType } from '../../../models/milestone-type.model';
 import { GmProjectTimelineService } from '../../../services/gm-project-timeline.service';
+import { ProjectDataSyncService } from '../../../services/project-data-sync.service';
 import {
   GmProjectScheduleTask,
   TaskDependencyDto
@@ -336,30 +337,42 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     private resourceConfigService: ResourceConfigService,
     private milestoneService: MilestoneService,
       private readonly changeDetector: ChangeDetectorRef,
-    private readonly zone: NgZone
+    private readonly zone: NgZone,
+    private syncService: ProjectDataSyncService
   ) {}
 
 
   ngOnInit(): void {
-    this.initForm();
-    this.setupTaskFormAutoCalculations();
-    this.route.paramMap.pipe(
-      map(params => Number(params.get('id'))),
-      distinctUntilChanged(),
-      takeUntil(this.destroy$)
-    ).subscribe(projectId => {
-      if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
-      this.projectId = projectId;
-      this.isMyCsSchedule = this.router.url.includes('/my-cs/');
-      this.restoreGanttDisplayPreferences();
-      this.loadSchedule();
-      this.loadResourceOptions();
-      this.loadConfiguredResourceTypes();
-      this.loadProjectName();
-      this.loadMilestoneTypes();
-      const roles = this.authService.getRoles();
+  this.initForm();
+  this.setupTaskFormAutoCalculations();
+
+  // ✅ ÉCOUTER les updates du Tracker (une seule fois, en dehors du route param)
+  this.syncService.onTaskUpdated()
+    .pipe(takeUntil(this.destroy$))
+    .subscribe((updatedProjectId: number) => {
+      if (updatedProjectId === this.projectId) {
+        console.log('[Schedule] Rechargement suite à un update externe du Tracker');
+        this.loadSchedule();
+      }
     });
-  }
+
+  // ✅ Route param (séparé)
+  this.route.paramMap.pipe(
+    map(params => Number(params.get('id'))),
+    distinctUntilChanged(),
+    takeUntil(this.destroy$)
+  ).subscribe(projectId => {
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
+    this.projectId = projectId;
+    this.isMyCsSchedule = this.router.url.includes('/my-cs/');
+    this.restoreGanttDisplayPreferences();
+    this.loadSchedule();
+    this.loadResourceOptions();
+    this.loadConfiguredResourceTypes();
+    this.loadProjectName();
+    this.loadMilestoneTypes();
+  });
+}
 
   ngAfterViewInit(): void { this.clampLeftPaneWidth(); }
 

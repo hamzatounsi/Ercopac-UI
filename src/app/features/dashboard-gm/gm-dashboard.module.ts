@@ -40,6 +40,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { UppercaseNameDirective, UpperNamePipe } from 'src/app/core/names';
 import { CustomerSelectComponent } from 'src/app/core/customers/customer-select.component';
 import { ProjectHealthComponent } from './pages/project-health/project-health.component';
+import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker.component';
 
 
 
@@ -76,6 +77,7 @@ import { ProjectHealthComponent } from './pages/project-health/project-health.co
     
     MilestoneDashboardComponent,
           ProjectHealthComponent,
+          ProjectTrackerComponent,
   ],
   imports: [
     UppercaseNameDirective,

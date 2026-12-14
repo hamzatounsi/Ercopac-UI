@@ -1,0 +1,109 @@
+<app-projectum-workspace-header
+  [projectId]="projectId"
+  [projectName]="projectName"
+  [title]="'Tracker'"
+  [subtitle]="'Track activity progress'">
+</app-projectum-workspace-header>
+
+<div class="tr-page" *ngIf="!loading; else loadingTpl">
+  <header class="tr-header">
+    <div>
+      <h1>Tracker <small>{{ projectName }}</small></h1>
+    </div>
+    <span class="tr-stats">{{ shownCount }} shown · {{ donePercent }}% done · {{ counts.late }} late</span>
+  </header>
+
+  <div class="tr-search">
+    <span class="material-symbols-outlined">search</span>
+    <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearch()" placeholder="Search activity, WBS or person">
+  </div>
+
+  <div class="tr-filters">
+    <span class="tr-filters-label">Resource type</span>
+    <div class="tr-pills">
+      <button *ngFor="let rt of resourceTypes"
+              class="tr-pill"
+              [class.active]="resourceTypeFilter === rt.code"
+              (click)="setResource(rt.code)">
+        {{ rt.code }} <span class="pill-count">{{ rt.count }}</span>
+      </button>
+    </div>
+
+    <div class="tr-pills status-pills">
+      <button class="tr-pill" [class.active]="statusFilter === 'all'" (click)="setStatus('all')">All <span class="pill-count">{{ counts.all }}</span></button>
+      <button class="tr-pill" [class.active]="statusFilter === 'week'" (click)="setStatus('week')">This week <span class="pill-count">{{ counts.week }}</span></button>
+      <button class="tr-pill" [class.active]="statusFilter === 'late'" (click)="setStatus('late')">Late <span class="pill-count">{{ counts.late }}</span></button>
+      <button class="tr-pill" [class.active]="statusFilter === 'inprogress'" (click)="setStatus('inprogress')">In progress <span class="pill-count">{{ counts.inprogress }}</span></button>
+      <button class="tr-pill" [class.active]="statusFilter === 'todo'" (click)="setStatus('todo')">To do <span class="pill-count">{{ counts.todo }}</span></button>
+      <button class="tr-pill" [class.active]="statusFilter === 'done'" (click)="setStatus('done')">Done <span class="pill-count">{{ counts.done }}</span></button>
+    </div>
+  </div>
+
+  <div class="tr-groups">
+    <div *ngFor="let group of visibleGroups; trackBy: trackByGroup" class="tr-group">
+      <div class="tr-group-title"><b>{{ group.code }}</b> {{ group.name }}</div>
+
+      <div *ngFor="let item of group.items; trackBy: trackByItem" class="tr-card" [ngClass]="'st-' + item.status">
+        <div class="tr-card-top">
+          <div class="tr-card-name">
+            <span class="tr-wbs">{{ item.wbs }}</span>
+            <span class="tr-dot" *ngIf="item.isMilestone">◆</span>
+            <strong>{{ item.name }}</strong>
+          </div>
+          <span class="tr-badge" [ngClass]="'b-' + item.status">{{ statusLabel(item) }}</span>
+        </div>
+
+        <div class="tr-dept" *ngIf="item.dept && item.dept !== '—'">{{ item.dept }}</div>
+
+        <ng-container *ngIf="item.isMilestone; else activityBlock">
+          <div class="tr-ms-row">
+            <div class="tr-field">
+              <label>Date</label>
+              <input type="date" [ngModel]="fmtDateISO(item.end) || fmtDateISO(item.start)" (ngModelChange)="setEnd(item, $event)">
+            </div>
+            <button class="tr-mark-btn" [class.reached]="item.progress >= 100" (click)="markReached(item)">
+              {{ item.progress >= 100 ? '✓ Reached' : 'Mark as reached' }}
+            </button>
+          </div>
+        </ng-container>
+
+        <ng-template #activityBlock>
+          <div class="tr-act-row">
+            <div class="tr-field">
+              <label>Start</label>
+              <input type="date" [ngModel]="fmtDateISO(item.start)" (ngModelChange)="setStart(item, $event)">
+            </div>
+            <div class="tr-field">
+              <label>End</label>
+              <input type="date" [ngModel]="fmtDateISO(item.end)" (ngModelChange)="setEnd(item, $event)">
+            </div>
+            <span class="tr-duration" *ngIf="item.duration">{{ item.duration }} d</span>
+
+            <div class="tr-progress">
+              <b>{{ item.progress }}%</b>
+              <input type="range" min="0" max="100" step="1"
+                     [ngModel]="item.progress"
+                     (ngModelChange)="setProgress(item, $event)">
+            </div>
+
+            <div class="tr-quick">
+              <button (click)="shiftProgress(item, -10)">−10</button>
+              <button [class.active]="item.progress === 0" (click)="setProgress(item, 0)">0%</button>
+              <button [class.active]="item.progress === 25" (click)="setProgress(item, 25)">25%</button>
+              <button [class.active]="item.progress === 50" (click)="setProgress(item, 50)">50%</button>
+              <button [class.active]="item.progress === 75" (click)="setProgress(item, 75)">75%</button>
+              <button [class.active]="item.progress === 100" (click)="setProgress(item, 100)">100%</button>
+              <button (click)="shiftProgress(item, 10)">+10</button>
+            </div>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+
+    <div *ngIf="visibleGroups.length === 0" class="tr-empty">No activities match these filters.</div>
+  </div>
+</div>
+
+<ng-template #loadingTpl>
+  <div class="tr-loading">Loading tasks…</div>
+</ng-template>
