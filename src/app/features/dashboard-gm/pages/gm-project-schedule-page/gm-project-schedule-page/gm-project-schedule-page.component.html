@@ -195,7 +195,7 @@
         </div>
       </div>
 
-      <div class="left-body" #tableBodyScroll (scroll)="onTableScroll()">
+      <div class="left-body" #tableBodyScroll>
         <div
           *ngFor="let task of visibleTasks; let i = index; trackBy: trackTaskById"
           class="table-row schedule-grid"
@@ -409,7 +409,7 @@
         </div>
       </div>
 
-      <div class="gantt-body-scroll" #ganttBodyScroll (scroll)="onGanttScroll()">
+      <div class="gantt-body-scroll" #ganttBodyScroll>
         <div class="gantt-wrapper" [style.width.px]="getTimelineWidth()">
           <div class="today-line" [style.left.px]="getTodayLineLeft()"></div>
 

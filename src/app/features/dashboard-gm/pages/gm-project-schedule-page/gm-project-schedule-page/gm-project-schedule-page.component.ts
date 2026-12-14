@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+    NgZone,
   OnInit,
   OnDestroy,
   ViewChild
@@ -98,8 +99,27 @@ interface GanttDisplayPreferences {
   styleUrls: ['./gm-project-schedule-page.component.scss']
 })
 export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterViewInit {
-  @ViewChild('tableBodyScroll') tableBodyScroll!: ElementRef<HTMLDivElement>;
-  @ViewChild('ganttBodyScroll') ganttBodyScroll!: ElementRef<HTMLDivElement>;
+  private tableRef?: ElementRef<HTMLDivElement>;
+  private ganttRef?: ElementRef<HTMLDivElement>;
+  private unbindScroll?: () => void;
+
+  @ViewChild('tableBodyScroll')
+  set tableBodyScroll(ref: ElementRef<HTMLDivElement> | undefined) {
+    this.tableRef = ref;
+    this.bindScrollSync();
+  }
+  get tableBodyScroll(): ElementRef<HTMLDivElement> | undefined {
+    return this.tableRef;
+  }
+
+  @ViewChild('ganttBodyScroll')
+  set ganttBodyScroll(ref: ElementRef<HTMLDivElement> | undefined) {
+    this.ganttRef = ref;
+    this.bindScrollSync();
+  }
+  get ganttBodyScroll(): ElementRef<HTMLDivElement> | undefined {
+    return this.ganttRef;
+  }
   @ViewChild('timelineHeaderScroll') timelineHeaderScroll!: ElementRef<HTMLDivElement>;
   @ViewChild('leftHeaderScroll') leftHeaderScroll!: ElementRef<HTMLDivElement>;
   @ViewChild('monthHeaderScroll') monthHeaderScroll!: ElementRef<HTMLDivElement>;
@@ -151,8 +171,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
 
   activeMode: 'baseline' | 'actual' = 'baseline';
   activeZoom: '2W' | '1M' | '2M' | 'Day' = '1M';
-  private syncingVertical = false;
-  private syncingHorizontal = false;
 
   stats = {
     total: 0,
@@ -317,8 +335,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     private authService: AuthService,
     private resourceConfigService: ResourceConfigService,
     private milestoneService: MilestoneService,
-    private readonly changeDetector: ChangeDetectorRef
+      private readonly changeDetector: ChangeDetectorRef,
+    private readonly zone: NgZone
   ) {}
+
 
   ngOnInit(): void {
     this.initForm();
@@ -613,9 +633,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+  this.unbindScroll?.();
+  this.destroy$.next();
+  this.destroy$.complete();
+}
 
   private synchronizeTaskDates(
     task: GmProjectScheduleTask,
@@ -2470,29 +2491,69 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   }
 
   // ---------------- Scroll sync ----------------
-  private syncScroll(source: HTMLElement, target: HTMLElement, axis: 'vertical' | 'horizontal'): void {
-    if (axis === 'vertical') target.scrollTop = source.scrollTop;
-    else target.scrollLeft = source.scrollLeft;
-  }
-  onTableScroll(): void {
-    if (!this.tableBodyScroll) return;
-    const tableBodyEl = this.tableBodyScroll.nativeElement;
-    if (this.ganttBodyScroll && !this.syncingVertical) { this.syncingVertical = true; this.syncScroll(tableBodyEl, this.ganttBodyScroll.nativeElement, 'vertical'); requestAnimationFrame(() => { this.syncingVertical = false; }); }
-    if (this.leftHeaderScroll && !this.syncingHorizontal) { this.syncingHorizontal = true; this.syncScroll(tableBodyEl, this.leftHeaderScroll.nativeElement, 'horizontal'); requestAnimationFrame(() => { this.syncingHorizontal = false; }); }
-    if (this.contextMenuOpen) this.closeContextMenu();
-  }
-  onGanttScroll(): void {
-    if (!this.ganttBodyScroll) return;
-    const ganttBodyEl = this.ganttBodyScroll.nativeElement;
-    if (this.tableBodyScroll && !this.syncingVertical) { this.syncingVertical = true; this.syncScroll(ganttBodyEl, this.tableBodyScroll.nativeElement, 'vertical'); requestAnimationFrame(() => { this.syncingVertical = false; }); }
-    if (!this.syncingHorizontal) {
-      this.syncingHorizontal = true;
-      if (this.monthHeaderScroll) this.syncScroll(ganttBodyEl, this.monthHeaderScroll.nativeElement, 'horizontal');
-      if (this.timelineHeaderScroll) this.syncScroll(ganttBodyEl, this.timelineHeaderScroll.nativeElement, 'horizontal');
-      requestAnimationFrame(() => { this.syncingHorizontal = false; });
-    }
-    if (this.contextMenuOpen) this.closeContextMenu();
-  }
+private bindScrollSync(): void {
+  this.unbindScroll?.();
+  this.unbindScroll = undefined;
+
+  const table = this.tableRef?.nativeElement;
+  const gantt = this.ganttRef?.nativeElement;
+  if (!table || !gantt) return;
+
+  this.zone.runOutsideAngular(() => {
+    const echo = new Map<HTMLElement, number>();
+
+    const syncTop = (src: HTMLElement, dst: HTMLElement) => {
+      const expected = echo.get(src);
+      echo.delete(src);
+      if (expected !== undefined && Math.abs(src.scrollTop - expected) < 1) return;
+      if (Math.abs(dst.scrollTop - src.scrollTop) < 1) return;
+      dst.scrollTop = src.scrollTop;
+      echo.set(dst, dst.scrollTop);
+    };
+
+    const closeMenu = () => {
+      if (this.contextMenuOpen) this.zone.run(() => this.closeContextMenu());
+    };
+
+    const onTable = () => {
+      syncTop(table, gantt);
+      const header = this.leftHeaderScroll?.nativeElement;
+      if (header) header.scrollLeft = table.scrollLeft;
+      closeMenu();
+    };
+
+    const onGantt = () => {
+      syncTop(gantt, table);
+      for (const ref of [this.monthHeaderScroll, this.timelineHeaderScroll]) {
+        if (ref) ref.nativeElement.scrollLeft = gantt.scrollLeft;
+      }
+      closeMenu();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      // zoom and horizontal scrolling stay native
+      if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const src = e.currentTarget as HTMLElement;
+      const dst = src === table ? gantt : table;
+      src.scrollTop += e.deltaMode === 1 ? e.deltaY * this.rowHeight : e.deltaY;
+      dst.scrollTop = src.scrollTop;
+    };
+
+    table.addEventListener('scroll', onTable, { passive: true });
+    gantt.addEventListener('scroll', onGantt, { passive: true });
+    table.addEventListener('wheel', onWheel, { passive: false });
+    gantt.addEventListener('wheel', onWheel, { passive: false });
+
+    this.unbindScroll = () => {
+      table.removeEventListener('scroll', onTable);
+      gantt.removeEventListener('scroll', onGantt);
+      table.removeEventListener('wheel', onWheel);
+      gantt.removeEventListener('wheel', onWheel);
+    };
+  });
+}
+
   private resetScroll(): void {
     this.leftHeaderScroll?.nativeElement.scrollTo(0, 0);
     this.tableBodyScroll?.nativeElement.scrollTo(0, 0);
@@ -2500,16 +2561,14 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.timelineHeaderScroll?.nativeElement.scrollTo(0, 0);
     this.ganttBodyScroll?.nativeElement.scrollTo(0, 0);
   }
-  scrollToTop(): void {
-    this.tableBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
-    this.ganttBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-  scrollToBottom(): void {
-    const tableEl = this.tableBodyScroll?.nativeElement;
-    const ganttEl = this.ganttBodyScroll?.nativeElement;
-    if (tableEl) tableEl.scrollTo({ top: tableEl.scrollHeight, behavior: 'smooth' });
-    if (ganttEl) ganttEl.scrollTo({ top: ganttEl.scrollHeight, behavior: 'smooth' });
-  }
+ scrollToTop(): void {
+  this.tableBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+scrollToBottom(): void {
+  const table = this.tableBodyScroll?.nativeElement;
+  table?.scrollTo({ top: table.scrollHeight, behavior: 'smooth' });
+}
 
   // ---------------- Column sizing ----------------
   get visibleColumnTemplate(): string {
