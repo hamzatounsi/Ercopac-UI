@@ -35,6 +35,10 @@ interface LandingPreviewApp {
 })
 export class LoginComponent implements OnDestroy {
   @ViewChild('usernameInput') usernameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('passwordInput') passwordInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('newPasswordInput') newPasswordInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('confirmPasswordInput') confirmPasswordInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('forgotEmailInput') forgotEmailInput?: ElementRef<HTMLInputElement>;
   @ViewChild('codeInput') codeInput?: ElementRef<HTMLInputElement>;
 
   username = '';
@@ -147,8 +151,14 @@ export class LoginComponent implements OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    if (this.auth.isLoggedIn()) {
-      void this.router.navigateByUrl(this.auth.getHomeRoute());
+    // A password reset link always wins over a session already stored in this browser
+    const hasResetLink = !!this.route.snapshot?.queryParamMap?.has('token');
+    if (hasResetLink) {
+      this.auth.logout();
+    }
+    if (!hasResetLink && this.auth.isLoggedIn()) {
+      // replaceUrl: the Back button must not land on the login page again and bounce forward
+      void this.router.navigateByUrl(this.auth.getHomeRoute(), { replaceUrl: true });
       return;
     }
 
@@ -159,6 +169,8 @@ export class LoginComponent implements OnDestroy {
         this.selectedApp = 'Projectum';
       }
       if (params['sessionExpired']) {
+        // Open the sign-in dialog so the explanation is visible (it was set on the closed landing page)
+        this.selectedApp = this.selectedApp || 'Projectum';
         this.setMessage(this.i18n.t('login.sessionExpired'), 'info');
       }
     });
@@ -188,6 +200,9 @@ export class LoginComponent implements OnDestroy {
     this.submitted = true;
     this.setMessage('', 'info');
 
+    // Password managers can populate the DOM after Angular's initial change detection.
+    this.username = this.usernameInput?.nativeElement.value || this.username;
+    this.password = this.passwordInput?.nativeElement.value || this.password;
     const username = this.username.trim();
 
     if (!username || !this.password) {
@@ -254,7 +269,11 @@ export class LoginComponent implements OnDestroy {
           return;
         }
 
-        this.setMessage(this.i18n.t('login.invalidCredentials'), 'error');
+        if (err?.status === 401) {
+          this.setMessage(this.i18n.t('login.invalidCredentials'), 'error');
+        } else {
+          this.setMessage(this.i18n.error(err, 'errors.UNKNOWN'), 'error');
+        }
       }
     });
   }
@@ -264,6 +283,7 @@ export class LoginComponent implements OnDestroy {
       return;
     }
 
+    this.code = this.codeInput?.nativeElement.value || this.code;
     const code = this.codeDigits;
     if (code.length !== 6) {
       this.setMessage(this.i18n.t('login.twoFactor.enterCode'), 'error');
@@ -339,6 +359,13 @@ export class LoginComponent implements OnDestroy {
     }
 
     this.setMessage('', 'info');
+    this.newPassword = this.newPasswordInput?.nativeElement.value || this.newPassword;
+    this.confirmPassword = this.confirmPasswordInput?.nativeElement.value || this.confirmPassword;
+
+    if (this.newPassword.length < 8 || this.confirmPassword.length < 8) {
+      this.setMessage(this.i18n.t('errors.VALIDATION_ERROR'), 'error');
+      return;
+    }
 
     if (this.newPassword !== this.confirmPassword) {
       this.setMessage(this.i18n.t('login.passwordsDoNotMatch'), 'error');
@@ -350,13 +377,16 @@ export class LoginComponent implements OnDestroy {
       next: res => {
         this.resetSubmitting = false;
         this.setMessage(this.i18n.server(res.message, 'login.passwordUpdated'), 'success');
-
-        setTimeout(() => {
-          this.resetMode = false;
-          this.selectedApp = 'Projectum';
-          this.newPassword = '';
-          this.confirmPassword = '';
-        }, 1000);
+        this.resetMode = false;
+        this.forgotMode = false;
+        this.waitingApprovalMode = false;
+        this.selectedApp = 'Projectum';
+        this.username = this.forgotEmail || this.username;
+        this.password = '';
+        this.newPassword = '';
+        this.confirmPassword = '';
+        this.resetToken = '';
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { token: null }, queryParamsHandling: 'merge', replaceUrl: true });
       },
       error: err => {
         this.resetSubmitting = false;
@@ -371,6 +401,7 @@ export class LoginComponent implements OnDestroy {
     }
 
     this.setMessage('', 'info');
+    this.forgotEmail = this.forgotEmailInput?.nativeElement.value || this.forgotEmail;
 
     if (!this.forgotEmail.trim()) {
       this.setMessage(this.i18n.t('login.enterEmailForReset'), 'error');

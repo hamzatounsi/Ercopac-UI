@@ -60,6 +60,22 @@ describe('LoginComponent e-mail code step', () => {
     discardPeriodicTasks();
   }));
 
+  it('submits password-manager values even when Angular did not receive an input event', fakeAsync(() => {
+    fixture.detectChanges();
+    component.username = '';
+    component.password = '';
+    const page: HTMLElement = fixture.nativeElement;
+    (page.querySelector('#username') as HTMLInputElement).value = 'sara@example.com';
+    (page.querySelector('#password') as HTMLInputElement).value = ' secret ';
+    auth.login.and.returnValue(of(challenge()));
+
+    component.submit();
+
+    expect(auth.login).toHaveBeenCalledWith('sara@example.com', ' secret ');
+    tick();
+    discardPeriodicTasks();
+  }));
+
   it('opens the workspace directly for a trusted browser', fakeAsync(() => {
     auth.login.and.returnValue(of({ ...challenge(), token: 'jwt', twoFactorRequired: false, challengeId: null }));
 

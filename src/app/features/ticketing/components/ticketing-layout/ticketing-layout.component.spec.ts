@@ -26,15 +26,18 @@ describe('TicketingLayoutComponent', () => {
     return fixture;
   }
 
+  // Menu order since the Nov 29 change: dashboard first, then live chat, tickets and settings
   it('shows the dashboard and team settings to support leads', () => {
     const c = create(['H24_LEAD']).componentInstance;
-    expect(c.navItems.map(i => i.label)).toEqual(['ticketing.layout.tickets', 'ticketing.layout.liveChat', 'ticketing.layout.dashboard', 'ticketing.layout.settings']);
+    expect(c.navItems.map(i => i.label)).toEqual(['ticketing.layout.dashboard', 'ticketing.layout.liveChat', 'ticketing.layout.tickets', 'ticketing.layout.settings']);
+    expect(c.navItems[0].route).toBe('/tickets/dashboard');
     expect(c.navItems[3].route).toBe('/tickets/settings/h24-agents');
   });
 
-  it('gives clients their own tickets and language settings only', () => {
+  it('gives clients their own dashboard, tickets and language settings only', () => {
     const c = create(['CLIENT']).componentInstance;
-    expect(c.navItems.map(i => i.label)).toEqual(['ticketing.layout.myTickets', 'ticketing.layout.liveChat', 'ticketing.layout.settings']);
-    expect(c.navItems[2].route).toBe('/tickets/settings/language');
+    expect(c.navItems.map(i => i.label)).toEqual(['ticketing.layout.dashboard', 'ticketing.layout.liveChat', 'ticketing.layout.myTickets', 'ticketing.layout.settings']);
+    expect(c.navItems[0].route).toBe('/tickets/my-dashboard');
+    expect(c.navItems[3].route).toBe('/tickets/settings/language');
   });
 });
