@@ -270,25 +270,10 @@ export class ProjectTrackerComponent implements OnInit {
       baselineEnd: item.start || today
     });
   }
-
 private persist(item: TrackerItem, patch: Record<string, any>): void {
+  // ✅ PAYLOAD MINIMAL : uniquement le pourcentage
   const payload = {
-    name: item.name,
-    taskType: item.isMilestone ? 'MILESTONE' : 'ACTIVITY',
-    wbsCode: item.wbs,
-    departmentCode: item.dept === '—' ? '' : item.dept,
-    baselineStart: item.start ?? undefined,
-    baselineEnd: item.end ?? undefined,
-    percentComplete: item.progress,
-    active: true,
-    scheduleMode: 'AUTO',
-    priority: 500,
-    customerMilestone: false,
-    status: '',
-    color: '',
-    // ✅ NE PAS ENVOYER : displayOrder, outlineLevel, parentId
-    // Le backend garde les valeurs existantes
-    ...patch
+    percentComplete: item.progress
   };
 
   this.timelineService.updateTask(this.projectId, item.id, payload as any).subscribe({
