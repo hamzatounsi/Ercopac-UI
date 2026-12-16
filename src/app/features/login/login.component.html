@@ -142,6 +142,7 @@
           <label for="newPassword">{{ 'login.newPassword' | translate }}</label>
           <input
             id="newPassword"
+            #newPasswordInput
             type="password"
             [(ngModel)]="newPassword"
             name="newPassword"
@@ -156,6 +157,7 @@
           <label for="confirmPassword">{{ 'login.confirmPassword' | translate }}</label>
           <input
             id="confirmPassword"
+            #confirmPasswordInput
             type="password"
             [(ngModel)]="confirmPassword"
             name="confirmPassword"
@@ -166,7 +168,7 @@
           />
         </div>
 
-        <button class="btn" type="submit" [disabled]="resetForm.invalid || resetSubmitting">
+        <button class="btn" type="submit" [disabled]="resetSubmitting">
           {{ resetSubmitting ? ('login.updating' | translate) : ('login.resetPassword' | translate) }}
         </button>
       </form>
@@ -199,6 +201,7 @@
           <div class="password-field">
             <input
               id="password"
+              #passwordInput
               [type]="showPassword ? 'text' : 'password'"
               [(ngModel)]="password"
               name="password"
@@ -220,7 +223,7 @@
           <span class="field-error" *ngIf="passwordInvalid">{{ 'login.passwordRequired' | translate }}</span>
         </div>
 
-        <button class="btn" type="submit" [disabled]="f.invalid || loading">
+        <button class="btn" type="submit" [disabled]="loading">
           {{ loading ? ('login.signing' | translate) : ('login.login' | translate) }}
         </button>
         <button class="forgot-link" type="button" (click)="openForgotPassword()" [disabled]="loading">
@@ -255,7 +258,7 @@
           <span class="field-hint">{{ 'login.twoFactor.expiresIn' | translate: { minutes: codeMinutes } }}</span>
         </div>
 
-        <button class="btn" type="submit" [disabled]="verifying || codeDigits.length !== 6">
+        <button class="btn" type="submit" [disabled]="verifying">
           {{ verifying ? ('login.twoFactor.verifying' | translate) : ('login.twoFactor.verify' | translate) }}
         </button>
 
@@ -291,6 +294,7 @@
           <label for="forgotEmail">{{ 'login.email' | translate }}</label>
           <input
             id="forgotEmail"
+            #forgotEmailInput
             type="email"
             [(ngModel)]="forgotEmail"
             name="forgotEmail"
@@ -300,7 +304,7 @@
           />
         </div>
 
-        <button class="btn" type="submit" [disabled]="forgotForm.invalid || forgotSubmitting">
+        <button class="btn" type="submit" [disabled]="forgotSubmitting">
           {{ forgotSubmitting ? ('login.sending' | translate) : ('login.sendResetRequest' | translate) }}
         </button>
 

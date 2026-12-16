@@ -29,6 +29,7 @@ describe('AuthService e-mail code sign-in', () => {
   });
 
   it('sends the device cookie with the login and stores no token while a code is required', () => {
+    localStorage.setItem('token', 'old-jwt');
     let response: LoginResponse | undefined;
     service.login('sara@example.com', 'secret').subscribe(res => (response = res));
 
@@ -68,6 +69,17 @@ describe('AuthService e-mail code sign-in', () => {
     req.flush({ maskedEmail: 's***@example.com', codeExpiresInSeconds: 600, resendAvailableInSeconds: 60 });
   });
 
+  it('clears a stale JWT only after a successful password reset', () => {
+    localStorage.setItem('token', 'old-jwt');
+    service.resetPassword('fixture-token', ' New password ').subscribe();
+    const req = http.expectOne(`${API_AUTH_URL}/password-reset/reset`);
+    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.body).toEqual({ token: 'fixture-token', newPassword: ' New password ' });
+    expect(localStorage.getItem('token')).toBe('old-jwt');
+    req.flush({ message: 'Password updated successfully.' });
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
   it('never attaches a stored JWT to the e-mail code endpoints, but still does elsewhere', () => {
     localStorage.setItem('token', 'old-jwt');
     const client = TestBed.inject(HttpClient);
@@ -85,6 +97,15 @@ describe('AuthService e-mail code sign-in', () => {
     verify.flush({ ...challenge(), token: 'jwt' });
     resend.flush({});
     projects.flush([]);
+  });
+
+  it('does not erase a newer login when an older request later returns 401', () => {
+    localStorage.setItem('token', 'old-jwt');
+    TestBed.inject(HttpClient).get(API_PROJECTS_URL).subscribe({ error: () => undefined });
+    const request = http.expectOne(API_PROJECTS_URL);
+    localStorage.setItem('token', 'new-jwt');
+    request.flush({ code: 'UNAUTHORIZED' }, { status: 401, statusText: 'Unauthorized' });
+    expect(localStorage.getItem('token')).toBe('new-jwt');
   });
 
   function challenge(): LoginResponse {

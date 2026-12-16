@@ -103,8 +103,8 @@ export class OrgAdminService {
     };
 
     // ✅ Inclure le mot de passe UNIQUEMENT s'il est renseigné et non vide
-    if (payload.password && payload.password.trim().length > 0) {
-      requestPayload.password = payload.password.trim();
+    if (payload.password) {
+      requestPayload.password = payload.password;
     }
 
     return this.http.put<OrganisationUser>(`${this.baseUrl}/users/${id}`, requestPayload);
@@ -144,7 +144,7 @@ export class OrgAdminService {
   /** The password is sent only when a new one was typed. */
   updateCustomerUser(id: number, payload: SaveCustomerUser): Observable<OrganisationUser> {
     const { password, ...rest } = payload;
-    const body = password && password.trim() ? { ...rest, password: password.trim() } : rest;
+    const body = password ? { ...rest, password } : rest;
     return this.http.put<OrganisationUser>(`${this.baseUrl}/customer-users/${id}`, body);
   }
 
