@@ -235,7 +235,7 @@
     [ngModel]="getSelectedMilestoneCode(task)"
     [ngModelOptions]="{ standalone: true }"
     (ngModelChange)="onMilestoneTypeSelect(task, $event)"
-    style="flex: 1; padding: 2px 4px; border: 1px solid var(--pm-border-strong); border-radius: 3px; font-size: 12px;"
+    
   >
     <option [ngValue]="null">{{ 'gm.schedule.selectMilestone' | translate }}</option>
    <option *ngFor="let mt of milestoneTypes" [value]="mt.code" [style.background]="mt.color">

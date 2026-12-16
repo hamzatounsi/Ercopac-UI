@@ -230,6 +230,35 @@ tr.gantt-row {
   .gantt-wrapper { min-height: 0; }
   .gantt-grid-line { height: 100%; }
   .empty-state-line, .gantt-empty { margin: 0; padding: 24px 8px; min-height: 72px; }
+  .col-name {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.task-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.milestone-type-select {
+  flex: 1 1 0;
+  width: 0;        /* on ignore la largeur naturelle du select */
+  min-width: 0;
+  max-width: 100%;
+  height: calc(var(--schedule-row-height) - 6px);
+  padding: 0 4px;
+  font-size: 11px;
+  border: 1px solid var(--pm-border-strong);
+  border-radius: 3px;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+
+.milestone-dot {
+  flex: 0 0 auto;
+}
 }
 
 .activity-name-button {
