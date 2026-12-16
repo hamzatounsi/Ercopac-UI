@@ -24,11 +24,11 @@ describe('AuthService', () => {
     const expiry = Math.floor(Date.now() / 1000) + 300;
     localStorage.setItem('token', token({ roles: ['ORG_ADMIN', 'PROJECT_MANAGER'], exp: expiry }));
     expect(service.getHomeRoute()).toBe('/workspace');
-    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['ORGANISATION_ADMIN', 'PROJECTUM']);
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['ORGANISATION_ADMIN', 'PROJECTUM', 'TICKETING']);
 
     localStorage.setItem('token', token({ roles: ['PLATFORM_OWNER', 'CLIENT'], exp: expiry }));
     expect(service.getHomeRoute()).toBe('/owner');
-    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PLATFORM_ADMIN']);
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PLATFORM_ADMIN', 'TICKETING']);
   });
 
   it('keeps other roles on the app chooser', () => {
@@ -52,7 +52,7 @@ describe('AuthService', () => {
     const expiry = Math.floor(Date.now() / 1000) + 300;
     localStorage.setItem('token', token({ roles: ['PROJECT_MANAGER', 'SALES_MANAGER'], exp: expiry }));
     expect(service.getHomeRoute()).toBe('/workspace');
-    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PROJECTUM', 'CRM']);
+    expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PROJECTUM', 'CRM', 'TICKETING']);
 
     localStorage.setItem('token', token({ roles: ['PROJECT_MANAGER', 'PROJECT_MANAGER_LEAD'], exp: expiry }));
     expect(service.getAccessibleWorkspaceModules().map(module => module.key)).toEqual(['PROJECTUM']);

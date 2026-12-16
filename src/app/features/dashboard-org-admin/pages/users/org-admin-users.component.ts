@@ -194,8 +194,8 @@ saveUser(): void {
   };
   
   // ✅ Ajouter le mot de passe uniquement s'il est renseigné
-  if (value.password && value.password.trim()) {
-    payload.password = value.password.trim();
+  if (value.password) {
+    payload.password = value.password;
   }
   
   this.saving = true; 

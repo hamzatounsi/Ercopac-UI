@@ -94,6 +94,8 @@ export class AuthService {
   private storeToken(res: LoginResponse): void {
     if (res.token) {
       localStorage.setItem('token', res.token);
+    } else {
+      this.logout();
     }
   }
 
@@ -203,7 +205,8 @@ export class AuthService {
   }
 
   resetPassword(token: string, newPassword: string) {
-    return this.http.post<any>(`${API_AUTH_URL}/password-reset/reset`, { token, newPassword });
+    return this.http.post<any>(`${API_AUTH_URL}/password-reset/reset`, { token, newPassword })
+      .pipe(tap(() => this.logout()));
   }
 
   requestPasswordReset(email: string) {

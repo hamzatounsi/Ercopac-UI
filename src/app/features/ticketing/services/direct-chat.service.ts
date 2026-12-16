@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { API_BASE_URL } from 'src/app/core/config/api.config';
-import { environment } from 'src/environments/environment';
+import { SESSION_REVOKED_CLOSE_CODE, ticketSocketUrl } from 'src/app/core/config/ws-url';
 import { ChatContact, ChatConversation, ChatMessage } from '../models/ticket.models';
 
 /** Live chat between the current user and another user; new messages are pushed on the /ws/tickets websocket. */
@@ -37,18 +37,21 @@ export class DirectChatService {
   connect(): void {
     this.active = true;
     if (this.socket) return;
-    const api = environment.apiUrl.replace(/^http/, 'ws').replace(/\/api$/, '');
-    const token = encodeURIComponent(this.auth.getToken() || '');
-    const socket = new WebSocket(`${api}/ws/tickets?token=${token}`);
+    const token = this.auth.getToken();
+    if (!token || !this.auth.isLoggedIn()) return;
+    const socket = new WebSocket(ticketSocketUrl(token));
     socket.onmessage = e => {
       try {
         const event = JSON.parse(e.data);
         if (event?.type === 'direct' && event.message) this.incomingSource.next(event.message as ChatMessage);
       } catch { /* ignore malformed frames */ }
     };
-    socket.onclose = () => {
+    socket.onclose = event => {
       if (this.socket === socket) this.socket = undefined;
-      if (this.active) setTimeout(() => this.connect(), 5000);
+      // A revoked or signed-out session is not retried; the next API call sends the user to the login page
+      if (this.active && event.code !== SESSION_REVOKED_CLOSE_CODE && this.auth.isLoggedIn()) {
+        setTimeout(() => this.connect(), 5000);
+      }
     };
     this.socket = socket;
   }
