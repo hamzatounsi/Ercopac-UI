@@ -8,25 +8,40 @@
 <div class="tr-page" *ngIf="!loading; else loadingTpl">
   <header class="tr-header">
     <div>
-      <h1>Tracker <small>{{ projectName }}</small></h1>
+      <!-- 🆕 nom + code projet : "Barilla Novara · 26002" -->
+      <h1>Tracker <small>{{ projectName }}<ng-container *ngIf="projectCode"> · {{ projectCode }}</ng-container></small></h1>
     </div>
     <span class="tr-stats">{{ shownCount }} shown · {{ donePercent }}% done · {{ counts.late }} late</span>
   </header>
 
   <div class="tr-search">
     <span class="material-symbols-outlined">search</span>
-    <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearch()" placeholder="Search activity, WBS or person">
+    <!-- 🆕 placeholder client : "person or supplier" -->
+    <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearch()"
+           placeholder="Search activity, WBS, person or supplier">
   </div>
 
   <div class="tr-filters">
-    <span class="tr-filters-label">Resource type</span>
-    <div class="tr-pills">
-      <button *ngFor="let rt of resourceTypes"
-              class="tr-pill"
-              [class.active]="resourceTypeFilter === rt.code"
-              (click)="setResource(rt.code)">
-        {{ rt.code }} <span class="pill-count">{{ rt.count }}</span>
-      </button>
+    <!-- 🆕 3 dropdowns au lieu des pills "resource type" -->
+    <div class="tr-selects">
+      <div class="tr-select-field">
+        <span class="tr-filters-label">Resource type</span>
+        <select [ngModel]="resourceTypeFilter" (ngModelChange)="setResource($event)">
+          <option *ngFor="let r of resourceTypes" [value]="r.code">{{ r.label }} ({{ r.count }})</option>
+        </select>
+      </div>
+      <div class="tr-select-field">
+        <span class="tr-filters-label">Department</span>
+        <select [ngModel]="departmentFilter" (ngModelChange)="setDepartment($event)">
+          <option *ngFor="let d of departments" [value]="d.code">{{ d.label }} ({{ d.count }})</option>
+        </select>
+      </div>
+      <div class="tr-select-field">
+        <span class="tr-filters-label">Supplier</span>
+        <select [ngModel]="supplierFilter" (ngModelChange)="setSupplierFilter($event)">
+          <option *ngFor="let s of suppliers" [value]="s.code">{{ s.label }} ({{ s.count }})</option>
+        </select>
+      </div>
     </div>
 
     <div class="tr-pills status-pills">
@@ -53,7 +68,20 @@
           <span class="tr-badge" [ngClass]="'b-' + item.status">{{ statusLabel(item) }}</span>
         </div>
 
-        <div class="tr-dept" *ngIf="item.dept && item.dept !== '—'">{{ item.dept }}</div>
+        <!-- 🆕 ligne meta : badge ressource + personne + département + select supplier -->
+        <div class="tr-meta">
+          <span class="tr-res" *ngIf="item.resource && item.resource !== '—'">{{ item.resource }}</span>
+          <span class="tr-person" *ngIf="item.person">
+            <span class="material-symbols-outlined">badge</span>{{ item.person }}
+          </span>
+          <span class="tr-dept" *ngIf="item.dept && item.dept !== '—'">{{ item.dept }}</span>
+          <select class="tr-supplier-select"
+                  [ngModel]="item.supplierId != null ? item.supplierId : ''"
+                  (ngModelChange)="setSupplier(item, $event)">
+            <option value="">🏭 No supplier (internal)</option>
+            <option *ngFor="let s of suppliers" [value]="s.code" [disabled]="s.code === 'All'">{{ s.label }}</option>
+          </select>
+        </div>
 
         <ng-container *ngIf="item.isMilestone; else activityBlock">
           <div class="tr-ms-row">
@@ -79,10 +107,12 @@
             </div>
             <span class="tr-duration" *ngIf="item.duration">{{ item.duration }} d</span>
 
+            <!-- 🆕 progress bar épaisse avec knob + remplissage bleu -->
             <div class="tr-progress">
               <b>{{ item.progress }}%</b>
-              <input type="range" min="0" max="100" step="1"
+              <input type="range" class="tr-range" min="0" max="100" step="1"
                      [ngModel]="item.progress"
+                     [style.background]="progressFill(item)"
                      (ngModelChange)="setProgress(item, $event)">
             </div>
 

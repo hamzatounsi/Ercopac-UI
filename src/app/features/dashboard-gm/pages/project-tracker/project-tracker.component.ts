@@ -12,6 +12,10 @@ interface TrackerItem {
   wbs: string;
   name: string;
   dept: string;
+  resource: string;            // 🆕 PM, ME, ...
+  person: string;              // 🆕 personne assignée
+  supplierId: number | null;   // 🆕 fournisseur
+  supplierName: string;        // 🆕
   isMilestone: boolean;
   start: string | null;
   end: string | null;
@@ -28,6 +32,8 @@ interface TrackerGroup {
   items: TrackerItem[];
 }
 
+interface FilterOption { code: string; label: string; count: number; } // 🆕
+
 @Component({
   selector: 'app-project-tracker',
   templateUrl: './project-tracker.component.html',
@@ -36,21 +42,25 @@ interface TrackerGroup {
 export class ProjectTrackerComponent implements OnInit {
   projectId!: number;
   projectName = '';
+  projectCode = '';            // 🆕 "Barilla Novara · 26002"
   loading = false;
 
   items: TrackerItem[] = [];
   groups: TrackerGroup[] = [];
 
-  // ✅ PROPRIÉTÉS (pas de getter dans le template)
   visibleGroups: TrackerGroup[] = [];
   shownCount = 0;
   donePercent = 0;
 
   searchTerm = '';
   resourceTypeFilter = 'All';
+  departmentFilter = 'All';    // 🆕
+  supplierFilter = 'All';      // 🆕
   statusFilter: 'all' | 'week' | 'late' | 'inprogress' | 'todo' | 'done' = 'all';
 
-  resourceTypes: { code: string; count: number }[] = [];
+  resourceTypes: FilterOption[] = [];   // 🆕 type changé
+  departments: FilterOption[] = [];     // 🆕
+  suppliers: FilterOption[] = [];       // 🆕
   counts = { all: 0, week: 0, late: 0, inprogress: 0, todo: 0, done: 0 };
 
   today = new Date();
@@ -73,6 +83,7 @@ export class ProjectTrackerComponent implements OnInit {
       next: (projects) => {
         const p = (projects ?? []).find(x => x.id === this.projectId);
         this.projectName = p?.name || `Project #${this.projectId}`;
+       this.projectCode = p?.code || '';   // ✅ 'reference' retiré  // 🆕
       },
       error: () => { this.projectName = `Project #${this.projectId}`; }
     });
@@ -103,7 +114,7 @@ export class ProjectTrackerComponent implements OnInit {
         });
         this.groups = [...groupMap.values()].sort((a, b) => this.wbsCompare(a.code, b.code));
 
-        this.computeResourceTypes();
+        this.computeFilterOptions();   // 🆕 remplace computeResourceTypes
         this.computeCounts();
         this.recomputeVisibleGroups();
         this.loading = false;
@@ -115,7 +126,6 @@ export class ProjectTrackerComponent implements OnInit {
     });
   }
 
-  // ✅ Méthode appelée manuellement (pas dans le template)
   recomputeVisibleGroups(): void {
     const search = this.searchTerm.trim().toLowerCase();
     this.visibleGroups = this.groups
@@ -146,11 +156,18 @@ export class ProjectTrackerComponent implements OnInit {
     else if (progress > 0) status = 'inprogress';
     if (late) status = 'late';
 
+    const dept = (t.departmentCode || '').toUpperCase() || '—';
+
     return {
       id: t.id,
       wbs: t.wbsCode || '',
       name: t.name || '',
-      dept: (t.departmentCode || '').toUpperCase() || '—',
+      dept,
+      // 🆕 fallback : si pas de resourceType en base, on dérive du département
+      resource: (t.resourceType || t.resourceCode || dept).toUpperCase() || '—',
+      person: t.assignedTo || t.personName || t.resourceName || '',   // 🆕
+      supplierId: t.supplierId ?? null,                               // 🆕
+      supplierName: t.supplierName || t.supplier?.name || 'No supplier (internal)', // 🆕
       isMilestone,
       start,
       end,
@@ -183,15 +200,39 @@ export class ProjectTrackerComponent implements OnInit {
     return 0;
   }
 
-  private computeResourceTypes(): void {
-    const map = new Map<string, number>();
-    this.items.forEach(i => {
-      if (i.dept && i.dept !== '—') map.set(i.dept, (map.get(i.dept) || 0) + 1);
-    });
+  // 🆕 Options des 3 dropdowns (Resource type / Department / Supplier)
+  private computeFilterOptions(): void {
+    const tally = (fn: (i: TrackerItem) => string) => {
+      const m = new Map<string, number>();
+      this.items.forEach(i => {
+        const k = fn(i);
+        if (k && k !== '—') m.set(k, (m.get(k) || 0) + 1);
+      });
+      return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([code, count]) => ({ code, label: code, count }));
+    };
+
     this.resourceTypes = [
-      { code: 'All', count: this.items.length },
-      ...[...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([code, count]) => ({ code, count }))
+      { code: 'All', label: 'All', count: this.items.length },
+      ...tally(i => i.resource)
+    ];
+    this.departments = [
+      { code: 'All', label: 'All', count: this.items.length },
+      ...tally(i => i.dept)
+    ];
+
+    const sup = new Map<string, { name: string; count: number }>();
+    this.items.forEach(i => {
+      if (i.supplierId != null) {
+        const key = String(i.supplierId);
+        const e = sup.get(key);
+        if (e) e.count++; else sup.set(key, { name: i.supplierName, count: 1 });
+      }
+    });
+    this.suppliers = [
+      { code: 'All', label: 'All', count: this.items.length },
+      ...[...sup.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
+        .map(([code, v]) => ({ code, label: v.name, count: v.count }))
     ];
   }
 
@@ -207,7 +248,9 @@ export class ProjectTrackerComponent implements OnInit {
   }
 
   private matchesFilters(item: TrackerItem, search: string): boolean {
-    if (this.resourceTypeFilter !== 'All' && item.dept !== this.resourceTypeFilter) return false;
+    if (this.resourceTypeFilter !== 'All' && item.resource !== this.resourceTypeFilter) return false;
+    if (this.departmentFilter !== 'All' && item.dept !== this.departmentFilter) return false;      // 🆕
+    if (this.supplierFilter !== 'All' && String(item.supplierId ?? '') !== this.supplierFilter) return false; // 🆕
     if (this.statusFilter === 'week' && !item.dueThisWeek) return false;
     if (this.statusFilter === 'late' && !item.late) return false;
     if (this.statusFilter === 'inprogress' && item.status !== 'inprogress') return false;
@@ -215,7 +258,10 @@ export class ProjectTrackerComponent implements OnInit {
     if (this.statusFilter === 'done' && item.status !== 'done') return false;
     if (search && !item.name.toLowerCase().includes(search)
       && !item.wbs.toLowerCase().includes(search)
-      && !item.dept.toLowerCase().includes(search)) return false;
+      && !item.dept.toLowerCase().includes(search)
+      && !item.resource.toLowerCase().includes(search)
+      && !item.person.toLowerCase().includes(search)              // 🆕
+      && !item.supplierName.toLowerCase().includes(search)) return false; // 🆕
     return true;
   }
 
@@ -223,13 +269,10 @@ export class ProjectTrackerComponent implements OnInit {
     this.statusFilter = s;
     this.recomputeVisibleGroups();
   }
-  setResource(code: string): void {
-    this.resourceTypeFilter = code;
-    this.recomputeVisibleGroups();
-  }
-  onSearch(): void {
-    this.recomputeVisibleGroups();
-  }
+  setResource(code: string): void { this.resourceTypeFilter = code; this.recomputeVisibleGroups(); }
+  setDepartment(code: string): void { this.departmentFilter = code; this.recomputeVisibleGroups(); } // 🆕
+  setSupplierFilter(code: string): void { this.supplierFilter = code; this.recomputeVisibleGroups(); } // 🆕
+  onSearch(): void { this.recomputeVisibleGroups(); }
 
   trackByGroup(_: number, group: TrackerGroup): string { return group.code; }
   trackByItem(_: number, item: TrackerItem): number { return item.id; }
@@ -240,6 +283,11 @@ export class ProjectTrackerComponent implements OnInit {
     const d = new Date(value);
     if (isNaN(d.getTime())) return '';
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // 🆕 Remplissage bleu de la progress bar (partie gauche du knob)
+  progressFill(item: TrackerItem): string {
+    return `linear-gradient(to right, #2563eb ${item.progress}%, #e2e8f0 ${item.progress}%)`;
   }
 
   setProgress(item: TrackerItem, value: number): void {
@@ -270,23 +318,39 @@ export class ProjectTrackerComponent implements OnInit {
       baselineEnd: item.start || today
     });
   }
-private persist(item: TrackerItem, patch: Record<string, any>): void {
-  // ✅ PAYLOAD MINIMAL : uniquement le pourcentage
-  const payload = {
-    percentComplete: item.progress
-  };
 
-  this.timelineService.updateTask(this.projectId, item.id, payload as any).subscribe({
-    next: (updated: any) => {
-      Object.assign(item, this.toItem({ ...item, ...updated }));
-      this.computeCounts();
-      this.recomputeVisibleGroups();
-      this.syncService.notifyTaskUpdated(this.projectId);
-    },
-    error: (err) => console.error('[Tracker] update failed', err)
-  });
-}
-refreshTracker$ = new Subject<void>();
+  // 🆕 Affectation d'un fournisseur sur une activité
+  setSupplier(item: TrackerItem, value: string): void {
+    const id = value === '' ? null : Number(value);
+    const s = this.suppliers.find(x => x.code === value);
+    item.supplierId = id;
+    item.supplierName = s?.label ?? 'No supplier (internal)';
+    this.computeFilterOptions();
+    this.recomputeVisibleGroups();
+    // TODO back : activer quand l'API supportera supplierId
+    // this.timelineService.updateTask(this.projectId, item.id, { supplierId: id } as any).subscribe();
+  }
+
+  private persist(item: TrackerItem, patch: Record<string, any>): void {
+    // ✅ PAYLOAD MINIMAL : uniquement le pourcentage (inchangé)
+    const payload = {
+      percentComplete: item.progress
+    };
+
+    this.timelineService.updateTask(this.projectId, item.id, payload as any).subscribe({
+      next: (updated: any) => {
+        Object.assign(item, this.toItem({ ...item, ...updated }));
+        this.computeFilterOptions();   // 🆕
+        this.computeCounts();
+        this.recomputeVisibleGroups();
+        this.syncService.notifyTaskUpdated(this.projectId);
+      },
+      error: (err) => console.error('[Tracker] update failed', err)
+    });
+  }
+
+  refreshTracker$ = new Subject<void>();
+
   statusLabel(item: TrackerItem): string {
     if (item.status === 'done') return 'Done';
     if (item.status === 'late') return 'Late';
