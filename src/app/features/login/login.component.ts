@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService, LoginResponse } from 'src/app/core/auth/auth.service';
 import { PreferencesService } from 'src/app/core/services/preferences.service';
@@ -18,6 +19,54 @@ const RESTART_ERRORS: Record<string, string> = {
   TWO_FACTOR_TOO_MANY_RESENDS: 'login.twoFactor.tooManyResends'
 };
 
+/** Landing page copy (EN / FR). Used directly so no translation file has to be edited. */
+const COPY: Record<string, { en: string; fr: string }> = {
+  'nav.features': { en: 'Features', fr: 'Fonctionnalités' },
+  'hero.p1': { en: 'Gantt planning, tracking and finance in one place', fr: 'Planning Gantt, suivi et finance au même endroit' },
+  'hero.p2': { en: 'Role-based access for every team', fr: 'Accès par rôle pour chaque équipe' },
+  'hero.p3': { en: 'Live dashboards and milestone follow-up', fr: 'Tableaux de bord en direct et suivi des jalons' },
+  'chip.sync': { en: 'Live sync', fr: 'Synchro en direct' },
+  'chip.track': { en: 'On track', fr: 'Dans les temps' },
+  'slide.schedule.title': { en: 'Gantt planning', fr: 'Planning Gantt' },
+  'slide.schedule.text': { en: 'Plan, sequence and baseline every project.', fr: 'Planifiez, enchaînez et figez chaque projet.' },
+  'slide.tracker.title': { en: 'Activity tracker', fr: 'Suivi des activités' },
+  'slide.tracker.text': { en: 'Follow progress, late tasks and milestones.', fr: 'Suivez avancement, retards et jalons.' },
+  'slide.dashboard.title': { en: 'Project health', fr: 'Santé du projet' },
+  'slide.dashboard.text': { en: 'Schedule, budget and cash flow at a glance.', fr: 'Planning, budget et trésorerie en un coup d’œil.' },
+  'slide.resources.title': { en: 'Resources', fr: 'Ressources' },
+  'slide.resources.text': { en: 'Assign teams and suppliers with confidence.', fr: 'Affectez équipes et fournisseurs en toute confiance.' },
+  'modules.title': { en: 'Everything a project needs, connected', fr: 'Tout ce dont un projet a besoin, connecté' },
+  'mod.schedule': { en: 'Schedule', fr: 'Planning' },
+  'mod.tracker': { en: 'Tracker', fr: 'Suivi' },
+  'mod.finance': { en: 'Finance', fr: 'Finance' },
+  'mod.forecast': { en: 'Forecast', fr: 'Prévisions' },
+  'mod.risks': { en: 'Risks', fr: 'Risques' },
+  'mod.changes': { en: 'Change requests', fr: 'Demandes de changement' },
+  'mod.actions': { en: 'Actions', fr: 'Actions' },
+  'mod.milestones': { en: 'Milestones', fr: 'Jalons' },
+  'mod.health': { en: 'Health', fr: 'Santé' },
+  'mod.resources': { en: 'Resources', fr: 'Ressources' },
+  'features.kicker': { en: 'The platform', fr: 'La plateforme' },
+  'features.title': { en: 'Built to run complex projects end to end', fr: 'Conçu pour piloter des projets complexes de bout en bout' },
+  'features.sub': { en: 'One connected workspace for planning, delivery, finance and control.', fr: 'Un espace connecté pour planifier, livrer, financer et contrôler.' },
+  'f1.t': { en: 'Gantt planning', fr: 'Planning Gantt' },
+  'f1.d': { en: 'Plan and sequence every activity with dependencies, working calendars, baselines and drag-and-drop scheduling.', fr: 'Planifiez chaque activité avec dépendances, calendriers de travail, baselines et glisser-déposer.' },
+  'f2.t': { en: 'Live tracker', fr: 'Suivi en direct' },
+  'f2.d': { en: 'Update progress in one click and spot late work instantly.', fr: 'Mettez à jour l’avancement en un clic et repérez les retards.' },
+  'f3.t': { en: 'Finance & forecast', fr: 'Finance & prévisions' },
+  'f3.d': { en: 'Budget, actual cost and forecast in a single view.', fr: 'Budget, coûts réels et prévisions dans une seule vue.' },
+  'f4.t': { en: 'Risks & changes', fr: 'Risques & changements' },
+  'f4.d': { en: 'Log risks and manage change requests with a clear trail.', fr: 'Suivez les risques et les changements avec traçabilité.' },
+  'f5.t': { en: 'Role-aware access', fr: 'Accès par rôle' },
+  'f5.d': { en: 'Everyone sees only what they need, securely separated per organisation.', fr: 'Chacun voit uniquement ce dont il a besoin, par organisation.' },
+  'badge.available': { en: 'Available', fr: 'Disponible' },
+  'badge.soon': { en: 'Coming soon', fr: 'Bientôt' },
+  'apps.open': { en: 'Open', fr: 'Ouvrir' },
+  'footer.rights': { en: 'All rights reserved.', fr: 'Tous droits réservés.' },
+  'showcase.title': { en: 'Everything in One Workspace', fr: 'Tout dans un seul espace' },
+'showcase.sub': { en: 'A Selection of Projectum Modules', fr: 'Une sélection de modules Projectum' },
+};
+
 interface LandingPreviewApp {
   key: string;
   name: string;
@@ -33,7 +82,8 @@ interface LandingPreviewApp {
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss']
 })
-export class LoginComponent implements OnDestroy {
+export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('visual') visual?: ElementRef<HTMLElement>;
   @ViewChild('usernameInput') usernameInput?: ElementRef<HTMLInputElement>;
   @ViewChild('passwordInput') passwordInput?: ElementRef<HTMLInputElement>;
   @ViewChild('newPasswordInput') newPasswordInput?: ElementRef<HTMLInputElement>;
@@ -75,6 +125,40 @@ export class LoginComponent implements OnDestroy {
   resending = false;
   readonly trustedDeviceDays = TRUSTED_DEVICE_DAYS;
   private resendTimer?: ReturnType<typeof setInterval>;
+
+  // ── Hero carousel ──────────────────────────────────────────
+  /** Put the screenshots in src/assets/landing/ and edit this list (image + translation key). */
+  readonly slides = [
+    { image: 'assets/landing/PM1.jpeg', key: 'schedule' },
+    { image: 'assets/landing/PM2.jpeg', key: 'tracker' },
+    { image: 'assets/landing/PM3.jpeg', key: 'dashboard' },
+    { image: 'assets/landing/PM4.jpeg', key: 'resources' },
+     { image: 'assets/landing/PM5.jpeg', key: 'resources' },
+  ];
+  readonly modules = [
+    { icon: 'calendar_month', key: 'mod.schedule' },
+    { icon: 'fact_check', key: 'mod.tracker' },
+    { icon: 'payments', key: 'mod.finance' },
+    { icon: 'trending_up', key: 'mod.forecast' },
+    { icon: 'warning', key: 'mod.risks' },
+    { icon: 'contract_edit', key: 'mod.changes' },
+    { icon: 'assignment_turned_in', key: 'mod.actions' },
+    { icon: 'flag', key: 'mod.milestones' },
+    { icon: 'monitoring', key: 'mod.health' },
+    { icon: 'groups', key: 'mod.resources' }
+  ];
+  /** Duplicated so the CSS marquee loops without a gap. */
+  readonly marquee = [...this.modules, ...this.modules];
+  scrolled = false;
+  private revealObserver?: IntersectionObserver;
+  private cleanupFns: Array<() => void> = [];
+  readonly slideDurationMs = 6000;
+  activeSlide = 0;
+  autoplayPaused = false;
+  /** Changing this value recreates the progress bar so it restarts in sync with the timer. */
+  barKey = 0;
+  private slideTimer?: ReturnType<typeof setInterval>;
+  private touchStartX = 0;
 
   landingPreviewApps: LandingPreviewApp[] = [
     {
@@ -147,7 +231,10 @@ export class LoginComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private preferences: PreferencesService,
-    private i18n: I18nService
+    private i18n: I18nService,
+    private translate: TranslateService,
+    private host: ElementRef<HTMLElement>,
+    private zone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -161,6 +248,8 @@ export class LoginComponent implements OnDestroy {
       void this.router.navigateByUrl(this.auth.getHomeRoute(), { replaceUrl: true });
       return;
     }
+
+    this.startAutoplay();
 
     this.route.queryParams.subscribe(params => {
       if (params['token']) {
@@ -188,10 +277,164 @@ export class LoginComponent implements OnDestroy {
     setTimeout(() => this.usernameInput?.nativeElement.focus());
   }
 
-  ngOnDestroy(): void {
-    this.stopResendTimer();
+  ngAfterViewInit(): void {
+    this.setupReveal();
+    this.setupParallax();
   }
 
+  ngOnDestroy(): void {
+    this.stopResendTimer();
+    this.stopAutoplay();
+    this.revealObserver?.disconnect();
+    this.cleanupFns.forEach(fn => fn());
+    this.cleanupFns = [];
+  }
+
+  // ── Landing helpers ────────────────────────────────────────
+  /** Landing copy in the active language (EN fallback). */
+  c(key: string): string {
+    const entry = COPY[key];
+    if (!entry) return key;
+    const lang = (this.translate.currentLang || this.translate.defaultLang || 'en').toLowerCase();
+    return lang.startsWith('fr') ? entry.fr : entry.en;
+  }
+
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    const next = window.scrollY > 12;
+    if (next !== this.scrolled) this.scrolled = next;
+  }
+
+  /** Cursor-following glow on the feature cards. */
+  spot(event: MouseEvent): void {
+    const el = event.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }
+
+  private setupReveal(): void {
+    const items = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.reveal'));
+    if (typeof IntersectionObserver === 'undefined' || this.reducedMotion) {
+      items.forEach(el => el.classList.add('in'));
+      return;
+    }
+    this.revealObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          (entry.target as HTMLElement).classList.add('in');
+          this.revealObserver?.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    items.forEach(el => this.revealObserver!.observe(el));
+  }
+
+  private setupParallax(): void {
+    const el = this.visual?.nativeElement;
+    if (!el || this.reducedMotion) return;
+    this.zone.runOutsideAngular(() => {
+      const move = (e: MouseEvent) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.setProperty('--ry', `${x * 6}deg`);
+        el.style.setProperty('--rx', `${-y * 5}deg`);
+      };
+      const leave = () => {
+        el.style.setProperty('--ry', '0deg');
+        el.style.setProperty('--rx', '0deg');
+      };
+      el.addEventListener('mousemove', move);
+      el.addEventListener('mouseleave', leave);
+      this.cleanupFns.push(() => {
+        el.removeEventListener('mousemove', move);
+        el.removeEventListener('mouseleave', leave);
+      });
+    });
+  }
+
+  // ── Carousel logic ─────────────────────────────────────────
+  private get reducedMotion(): boolean {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  nextSlide(manual = false): void {
+    this.activeSlide = (this.activeSlide + 1) % this.slides.length;
+    this.barKey++;
+    if (manual) this.restartAutoplay();
+  }
+
+  prevSlide(): void {
+    this.activeSlide = (this.activeSlide - 1 + this.slides.length) % this.slides.length;
+    this.barKey++;
+    this.restartAutoplay();
+  }
+
+  goToSlide(index: number): void {
+    this.activeSlide = index;
+    this.barKey++;
+    this.restartAutoplay();
+  }
+pos(i: number): 'prev' | 'active' | 'next' | 'hidden' {
+  const n = this.slides.length;
+  let d = i - this.activeSlide;
+  if (d > n / 2) d -= n;
+  if (d < -n / 2) d += n;
+  return d === 0 ? 'active' : d === -1 ? 'prev' : d === 1 ? 'next' : 'hidden';
+}
+
+onImgError(e: Event): void {
+  (e.target as HTMLImageElement).style.display = 'none';
+}
+  pauseAutoplay(): void {
+    this.autoplayPaused = true;
+    this.stopAutoplay();
+  }
+
+  resumeAutoplay(): void {
+    this.autoplayPaused = false;
+    this.barKey++;
+    this.startAutoplay();
+  }
+
+  private startAutoplay(): void {
+    this.stopAutoplay();
+    if (this.reducedMotion || this.slides.length < 2) return;
+    this.slideTimer = setInterval(() => this.nextSlide(), this.slideDurationMs);
+  }
+
+  private stopAutoplay(): void {
+    if (this.slideTimer) {
+      clearInterval(this.slideTimer);
+      this.slideTimer = undefined;
+    }
+  }
+
+  private restartAutoplay(): void {
+    if (!this.autoplayPaused) this.startAutoplay();
+  }
+
+  onTouchStart(e: TouchEvent): void {
+    this.touchStartX = e.changedTouches[0].clientX;
+  }
+
+  onTouchEnd(e: TouchEvent): void {
+    const dx = e.changedTouches[0].clientX - this.touchStartX;
+    if (Math.abs(dx) < 40) return;
+    if (dx < 0) this.nextSlide(true);
+    else this.prevSlide();
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onCarouselKey(e: KeyboardEvent): void {
+    const tag = (e.target as HTMLElement | null)?.tagName ?? '';
+    if (this.selectedApp || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    if (e.key === 'ArrowRight') this.nextSlide(true);
+    else if (e.key === 'ArrowLeft') this.prevSlide();
+  }
+
+  // ── Authentication (unchanged) ─────────────────────────────
   submit(): void {
     if (this.loading) {
       return;

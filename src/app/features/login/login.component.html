@@ -19,15 +19,60 @@
       <span class="ambient-ring ring-one"></span><span class="ambient-ring ring-two"></span><span class="ambient-line line-one"></span><span class="ambient-line line-two"></span>
     </div>
 
-    <div class="landing-content">
+    <div class="landing-content hero-grid">
+  <div class="hero-carousel"
+       role="region" aria-roledescription="carousel"
+       [attr.aria-label]="c('showcase.title')"
+       (mouseenter)="pauseAutoplay()" (mouseleave)="resumeAutoplay()"
+       (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+
+    <div class="showcase">
+  <div class="panel">
+    <div class="panel-copy">
       <p class="landing-eyebrow">{{ 'login.projectumWorkspace' | translate }}</p>
-      <h1 id="workspaceTitle"><span class="landing-all">{{ 'login.hero.all' | translate }}</span> {{ 'login.hero.around' | translate }} <span class="landing-project">{{ 'login.hero.project' | translate }}</span></h1>
+      <h1 id="workspaceTitle" class="showcase-title">
+        <span class="landing-all">{{ 'login.hero.all' | translate }}</span>
+        {{ 'login.hero.around' | translate }}
+        <span class="landing-project">{{ 'login.hero.project' | translate }}</span>
+      </h1>
       <p class="landing-subtitle">{{ 'login.simpleEfficientEnterpriseReady' | translate }}</p>
       <div class="landing-cta">
-        <button class="landing-primary" type="button" (click)="selectApp('Projectum')">{{ 'login.enterProjectumWorkspace' | translate }} <span class="rtl-mirror" aria-hidden="true">&rarr;</span></button>
+        <button class="landing-primary" type="button" (click)="selectApp('Projectum')">
+          {{ 'login.enterProjectumWorkspace' | translate }} <span class="rtl-mirror" aria-hidden="true">&rarr;</span>
+        </button>
         <a class="landing-secondary" href="#applications">{{ 'login.learnMore' | translate }}</a>
       </div>
     </div>
+  </div>
+
+  <div class="cards" aria-live="polite">
+    <figure class="card" *ngFor="let s of slides; let i = index"
+            [attr.data-pos]="pos(i)"
+            [attr.aria-hidden]="i !== activeSlide"
+            (click)="goToSlide(i)">
+      <div class="card-media">
+        <img [src]="s.image" [alt]="c('slide.' + s.key + '.title')"
+             draggable="false" (error)="onImgError($event)" />
+      </div>
+      <figcaption>{{ c('slide.' + s.key + '.title') }}</figcaption>
+    </figure>
+  </div>
+
+  <div class="dashes">
+    <button type="button" *ngFor="let s of slides; let i = index"
+            [class.active]="i === activeSlide" (click)="goToSlide(i)"
+            [attr.aria-label]="c('slide.' + s.key + '.title')">
+      <ng-container *ngIf="i === activeSlide">
+        <span class="fill" *ngFor="let k of [barKey]" [class.paused]="autoplayPaused"
+              [style.animationDuration.ms]="slideDurationMs"></span>
+      </ng-container>
+    </button>
+  </div>
+</div>
+
+    <p class="showcase-caption">{{ c('slide.' + slides[activeSlide].key + '.text') }}</p>
+  </div>
+</div>
     <a class="landing-scroll-cue" href="#applications" [attr.aria-label]="'login.scrollProjectumApplications' | translate"><span class="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span></a>
   </section>
 
