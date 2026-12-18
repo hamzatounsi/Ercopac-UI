@@ -41,6 +41,7 @@ import { UppercaseNameDirective, UpperNamePipe } from 'src/app/core/names';
 import { CustomerSelectComponent } from 'src/app/core/customers/customer-select.component';
 import { ProjectHealthComponent } from './pages/project-health/project-health.component';
 import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker.component';
+import { TrackerEntryComponent } from './pages/tracker-entry/tracker-entry.component';
 
 
 
@@ -78,6 +79,7 @@ import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker
     MilestoneDashboardComponent,
           ProjectHealthComponent,
           ProjectTrackerComponent,
+         
   ],
   imports: [
     UppercaseNameDirective,
@@ -89,7 +91,8 @@ import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker
     GmDashboardRoutingModule,
     HttpClientModule,
     TranslateModule,
-    AppNavButtonsComponent, ProfileMenuComponent
+    AppNavButtonsComponent, ProfileMenuComponent,
+    TrackerEntryComponent
   ]
 })
 export class GmDashboardModule {}

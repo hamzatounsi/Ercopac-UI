@@ -1,0 +1,45 @@
+<div class="te-page">
+  <header class="te-header">
+    <div class="te-title-wrap">
+      <span class="te-icon material-symbols-outlined">fact_check</span>
+      <div>
+        <h1>Tracker</h1>
+        <p>Select a project to follow its activities and progress.</p>
+      </div>
+    </div>
+
+    <label class="te-search">
+      <span class="material-symbols-outlined">search</span>
+      <input type="text" placeholder="Search a project…" [(ngModel)]="search" />
+    </label>
+  </header>
+
+  <div class="te-state" *ngIf="loading">Loading projects…</div>
+
+  <div class="te-state" *ngIf="!loading && filteredProjects.length === 0">
+    <span class="material-symbols-outlined">folder_off</span>
+    <p>No project found.</p>
+  </div>
+
+  <div class="te-grid" *ngIf="!loading">
+    <button type="button" class="te-card"
+            *ngFor="let p of filteredProjects; trackBy: trackById"
+            [class.recent]="p.id === lastProjectId"
+            (click)="open(p.id)">
+
+      <div class="te-card-top">
+        <span class="te-avatar">{{ initials(p) }}</span>
+        <span class="te-badge" *ngIf="p.id === lastProjectId">Last opened</span>
+        <span class="te-arrow material-symbols-outlined">arrow_forward</span>
+      </div>
+
+      <div class="te-name">{{ label(p) }}</div>
+      <div class="te-code" *ngIf="code(p)">{{ code(p) }}</div>
+
+      <div class="te-progress" *ngIf="progress(p) !== null">
+        <div class="te-track"><div class="te-fill" [style.width.%]="progress(p)"></div></div>
+        <span>{{ progress(p) }}%</span>
+      </div>
+    </button>
+  </div>
+</div>

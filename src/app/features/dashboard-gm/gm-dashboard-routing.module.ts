@@ -22,7 +22,7 @@ import { CompanyDashboardComponent } from './pages/company-dashboard/company-das
 import { ProjectPerformanceComponent } from './pages/project-performance/project-performance.component';
 import { ProjectHealthComponent } from './pages/project-health/project-health.component';
 import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker.component';
-
+import { TrackerEntryComponent } from './pages/tracker-entry/tracker-entry.component';
 const projectumAccessRoles = [
   'ROLE_PLATFORM_OWNER',
   'ROLE_PROJECT_MANAGER',
@@ -136,6 +136,13 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+      {
+  path: 'tracker',
+  component: TrackerEntryComponent,
+  canActivate: [RoleGuard],
+  data: { roles: projectumAccessRoles }
+},
+{ path: 'projects/:id/tracker', component: ProjectTrackerComponent },
       {
         path: 'projects/:id/details',
         component: GmProjectDetailsComponent,
