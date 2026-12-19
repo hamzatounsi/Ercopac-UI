@@ -72,6 +72,24 @@ export interface OrganisationUser {
   employeeCode: string | null;
   jobTitle: string | null;
   active: boolean;
+  /** INTERNAL (Users page) or CUSTOMER (Customer Users page). */
+  userType?: OrganisationUserType;
+  customerId?: number | null;
+  customerName?: string | null;
+  organisationId?: number | null;
+  organisationName?: string | null;
+}
+
+export type OrganisationUserType = 'INTERNAL' | 'CUSTOMER';
+
+/** Customer user: always the CLIENT role, no department, resource type or employee code. */
+export interface SaveCustomerUser {
+  fullName: string;
+  email: string;
+  password?: string;
+  jobTitle: string | null;
+  customerId: number;
+  active: boolean;
 }
 
 export interface SaveOrganisationUser {
@@ -84,7 +102,12 @@ export interface SaveOrganisationUser {
   employeeCode: string | null;
   jobTitle: string | null;
   active: boolean;
+  organisationId: number | null;
+}
 
+export interface OrganisationOption {
+  id: number;
+  name: string;
 }
 
 export interface OrganisationDepartment {

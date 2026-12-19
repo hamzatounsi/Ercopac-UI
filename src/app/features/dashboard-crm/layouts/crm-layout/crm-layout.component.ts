@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { CrmPermissionsService } from '../../services/crm-permissions.service';
-import { CrmI18nService, CrmLang } from '../../services/crm-i18n.service';
+import { CrmI18nService } from '../../services/crm-i18n.service';
 import { CrmAccount } from '../../models/crm-account.model';
 import { CrmLead } from '../../models/crm-lead.model';
 import { CrmOpportunity } from '../../models/crm-opportunity.model';
@@ -22,17 +22,16 @@ readonly mainItems = [
   { label: 'Accounts', icon: 'business_center', route: '/crm/accounts', key: 'nav.accounts' },
   { label: 'Leads', icon: 'person', route: '/crm/leads', key: 'nav.leads' },
   { label: 'Opportunities', icon: 'letter-O', route: '/crm/opportunities', key: 'nav.opportunities' },
-  { label: 'Archived Opportunities', icon: 'archive', route: '/crm/opportunities/archived', key: 'nav.archivedOpportunities' } // ✅ AJOUTÉ
+  
 ];
   readonly insightItems = [
     { label: 'Reports', icon: 'description', route: '/crm/reports', key: 'nav.reports' },
     { label: 'Analytics', icon: 'analytics', route: '/crm/analytics', key: 'nav.analytics' }
   ];
-  readonly languages: { code: CrmLang; label: string }[] = [
-    { code: 'en', label: 'EN' },
-    { code: 'fr', label: 'FR' },
-    { code: 'it', label: 'IT' }
-  ];
+  readonly configItems = [
+  { label: 'Settings', icon: 'settings', route: '/crm/settings', key: 'nav.settings' },
+  { label: 'Archived Opportunities', icon: 'archive', route: '/crm/opportunities/archived', key: 'nav.archivedOpportunities' }
+];
   query = '';
   searching = false;
   showResults = false;
@@ -48,25 +47,7 @@ readonly mainItems = [
     
   }
 
-  get initials(): string { return (this.auth.getCurrentUsername() || 'User').split(/\s+/).slice(0, 2).map(v => v[0]).join('').toUpperCase(); }
-  get organisation(): string { return this.auth.getOrganisationName() || 'Organisation'; }
-  get showLogoutInsteadOfWorkspace(): boolean {
-    const roles = this.auth.getRoles();
-    if (this.auth.hasAnyRole(['PLATFORM_OWNER', 'ORG_ADMIN'])) return false;
-    return roles.length === 1;
-  }
-  handleWorkspaceNavigation(): void {
-    if (this.showLogoutInsteadOfWorkspace) {
-      this.auth.logout();
-      void this.router.navigate(['/']);
-      return;
-    }
-    void this.router.navigate(['/workspace']);
-  }
-
-  setLanguage(lang: CrmLang): void {
-    this.i18n.setLang(lang);
-  }
+  get organisation(): string { return this.auth.getOrganisationName() || this.i18n.t('layout.organisation'); }
 
   search(value: string): void {
     const query = value.trim();

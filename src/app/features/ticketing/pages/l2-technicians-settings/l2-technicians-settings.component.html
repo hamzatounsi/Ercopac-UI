@@ -1,33 +1,37 @@
-<div class="settings-container">
-  <div class="header">
-    <h2>L2 Technicians</h2>
-    <p class="subtitle">Level 2 specialists assigned by H24 agents when escalation is needed.</p>
-    <button class="btn-primary">+ Add L2</button>
+<div class="set-head">
+  <div>
+    <h2>{{ 'ticketing.l2.l2Technicians' | translate }}</h2>
+    <p>{{ 'ticketing.l2.level2SpecialistsAssigned' | translate }}</p>
   </div>
-
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th>NAME</th>
-          <th>SPECIALISATION</th>
-          <th>LEVEL</th>
-          <th>ACTIVE</th>
-          <th>STATUS</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let user of users">
-          <td class="font-bold">{{ user.fullName }}</td>
-          <td>{{ user.specialization || 'General' }}</td>
-          <td><span class="badge badge-info">L2</span></td>
-          <td>0</td>
-          <td><span class="badge badge-success">Active</span></td>
-        </tr>
-        <tr *ngIf="users.length === 0">
-          <td colspan="5" class="text-center">No L2 technicians found. (Check the "isL2Technician" flag in database).</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <button class="primary small" *ngIf="isLead && !adding" (click)="adding = true" [disabled]="loading">{{ 'ticketing.l2.addL2' | translate }}</button>
 </div>
+<p class="readonly-note" *ngIf="!isLead">{{ 'ticketing.l2.onlySupportLeadsCan' | translate }}</p>
+
+<form class="add-row" *ngIf="adding" (ngSubmit)="add()">
+  <app-resource-employee-picker class="picker" [excludeIds]="technicianIds" employeePlaceholder="Choose an employee…"
+                                [emptyText]="'ticketing.l2.noOtherEmployeeType' | translate" (picked)="candidate = $event"></app-resource-employee-picker>
+  <button type="button" class="ghost small" (click)="adding = false; candidate = null">{{ 'common.cancel' | translate }}</button>
+  <button type="submit" class="primary small" [disabled]="!candidate || busyId">{{ 'common.add' | translate }}</button>
+</form>
+
+<div class="state" *ngIf="loading">{{ 'common.loading' | translate }}</div>
+<div class="load-error" *ngIf="error">{{ error }} <button class="ghost small" (click)="load()">{{ 'common.retry' | translate }}</button></div>
+<div class="empty" *ngIf="!loading && !error && !technicians.length">{{ 'ticketing.l2.noL2TechniciansYet' | translate }}<ng-container *ngIf="isLead"> {{ 'ticketing.l2.useAddL2Flag' | translate }}</ng-container></div>
+
+<div class="table-wrap" *ngIf="!loading && technicians.length">
+  <table class="set-table">
+    <thead><tr><th>{{ 'common.name' | translate }}</th><th>{{ 'ticketing.l2.resourceType' | translate }}</th><th>{{ 'ticketing.l2.specialisation' | translate }}</th><th>{{ 'ticketing.l2.level' | translate }}</th><th>{{ 'ticketing.l2.openL2Tickets' | translate }}</th><th>{{ 'common.status' | translate }}</th><th *ngIf="isLead"></th></tr></thead>
+    <tbody>
+      <tr *ngFor="let t of technicians">
+        <td class="strong">{{ t.fullName | upperName }}<small>{{ t.email }}</small></td>
+        <td>{{ t.resourceType || '—' }}</td>
+        <td>{{ t.specialization || '—' }}</td>
+        <td><span class="badge c-red">L2</span></td>
+        <td>{{ t.l2OpenTickets }}</td>
+        <td><span class="badge" [ngClass]="t.active ? 'c-green' : 'c-gray'">{{ t.active ? ('ticketing.l2.active' | translate) : ('ticketing.l2.inactive' | translate) }}</span></td>
+        <td *ngIf="isLead"><button class="ghost small danger" (click)="remove(t)" [disabled]="busyId === t.id">{{ 'ticketing.l2.remove' | translate }}</button></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div class="toast" *ngIf="notice">{{ notice }}</div>

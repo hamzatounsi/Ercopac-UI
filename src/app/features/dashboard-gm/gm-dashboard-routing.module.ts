@@ -20,7 +20,9 @@ import { MyDepartmentPageComponent } from '../dashboard-department/pages/my-depa
 import { MyCsProjectsPageComponent } from './pages/my-cs-projects-page/my-cs-projects-page.component';
 import { CompanyDashboardComponent } from './pages/company-dashboard/company-dashboard.component';
 import { ProjectPerformanceComponent } from './pages/project-performance/project-performance.component';
-
+import { ProjectHealthComponent } from './pages/project-health/project-health.component';
+import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker.component';
+import { TrackerEntryComponent } from './pages/tracker-entry/tracker-entry.component';
 const projectumAccessRoles = [
   'ROLE_PLATFORM_OWNER',
   'ROLE_PROJECT_MANAGER',
@@ -57,6 +59,7 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+
       {
         path: 'projects/:id/milestones',
         component: MilestoneDashboardComponent,
@@ -71,6 +74,8 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+      { path: 'projects/:id/health', component: ProjectHealthComponent },
+      { path: 'projects/:id/tracker', component: ProjectTrackerComponent },
       {
         path: 'projectum/schedule-init',
         component: GmProjectScheduleInitComponent,
@@ -131,6 +136,13 @@ const routes: Routes = [
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
       },
+      {
+  path: 'tracker',
+  component: TrackerEntryComponent,
+  canActivate: [RoleGuard],
+  data: { roles: projectumAccessRoles }
+},
+{ path: 'projects/:id/tracker', component: ProjectTrackerComponent },
       {
         path: 'projects/:id/details',
         component: GmProjectDetailsComponent,
