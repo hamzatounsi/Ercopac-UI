@@ -79,6 +79,7 @@ import { TrackerEntryComponent } from './pages/tracker-entry/tracker-entry.compo
     MilestoneDashboardComponent,
           ProjectHealthComponent,
           ProjectTrackerComponent,
+          
          
   ],
   imports: [

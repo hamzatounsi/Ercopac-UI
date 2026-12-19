@@ -1,0 +1,19 @@
+<div class="pmo-shell">
+  <!-- ✅ HEADER PMO -->
+  <app-pmo-header [title]="'PMO'">
+    <button pmoHeaderActions type="button" class="icon-header-btn" (click)="reload()" title="Refresh">
+      <span class="material-symbols-outlined">refresh</span>
+    </button>
+  </app-pmo-header>
+
+  <!-- ✅ BODY : sidebar + contenu -->
+  <div class="pmo-body">
+    <aside class="pmo-sidebar">
+      <app-pmo-sidebar></app-pmo-sidebar>
+    </aside>
+
+    <main class="pmo-content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

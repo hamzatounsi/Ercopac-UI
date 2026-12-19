@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { PmoService } from '../services/pmo.service';
-
+import { CommonModule } from '@angular/common';
 interface NavItem {
   key: string;
   icon: string;
@@ -12,6 +12,8 @@ interface NavItem {
 
 @Component({
   selector: 'app-pmo-sidebar',
+    standalone: true,                                    // ✅ AJOUT
+  imports: [CommonModule],
   template: `
     <aside class="pmo-side">
       <div class="pmo-brand">

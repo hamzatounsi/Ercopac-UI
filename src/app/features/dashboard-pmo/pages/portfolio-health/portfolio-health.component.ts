@@ -233,5 +233,12 @@ export class PortfolioHealthComponent implements OnInit {
     return String(Math.round(n));
   }
   fmtPctBar(r: ProjectRow): string { return `${r.progress}% | ${r.plannedProgress}%`; }
-  statusClass(s: string): string { return 'st-' + s.toLowerCase().replace(' ', '-'); }
+statusClass(status: string): string {
+  if (!status) return '';
+  const s = status.toLowerCase();
+  if (s === 'completed' || s === 'done') return 'badge-success';
+  if (s === 'in_progress' || s === 'inprogress' || s === 'in progress') return 'badge-warning';
+  if (s === 'at_risk' || s === 'late' || s === 'critical') return 'badge-danger';
+  return 'badge-neutral';
+}
 }

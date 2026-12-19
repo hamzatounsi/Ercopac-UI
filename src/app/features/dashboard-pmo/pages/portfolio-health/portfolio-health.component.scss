@@ -77,6 +77,9 @@
   .empty-row { text-align: center; padding: 24px; color: var(--pm-text-muted, #64748b); font-style: italic; }
   .loading { text-align: center; padding: 20px; color: var(--pm-text-muted, #64748b); }
 }
-
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger  { background: #fee2e2; color: #991b1b; }
+.badge-neutral { background: #f1f5f9; color: #475569; }
 @media (max-width: 1400px) { .ph-page .kpi-row { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 1100px) { .ph-page .cards { grid-template-columns: 1fr; } }

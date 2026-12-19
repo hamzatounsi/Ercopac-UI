@@ -1,0 +1,31 @@
+.pmo-header {
+  background: #fff;
+  border-bottom: 1px solid var(--pm-border, #e2e8f0);
+  padding: 12px 24px;
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--pm-text, #172033);
+    }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
