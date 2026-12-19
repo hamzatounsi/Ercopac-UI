@@ -29,12 +29,14 @@
               "src/favicon.ico",
               "src/assets",
               { "glob": "robots.txt", "input": "src", "output": "/" },
-              { "glob": "sitemap.xml", "input": "src", "output": "/" }
+              { "glob": "sitemap.xml", "input": "src", "output": "/" },
+              { "glob": "{occt-import-js.js,occt-import-js.wasm,license.occt-import-js.txt,license.occt.txt}", "input": "node_modules/occt-import-js/dist", "output": "/assets/occt/" }
             ],
             "styles": [
               "src/styles.scss"
             ],
-            "scripts": []
+            "scripts": [],
+            "webWorkerTsConfig": "tsconfig.worker.json"
           },
           "configurations": {
             "production": {

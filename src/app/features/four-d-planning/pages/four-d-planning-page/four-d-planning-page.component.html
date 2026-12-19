@@ -1,0 +1,324 @@
+<div class="fd-shell">
+  <!-- Header -->
+  <header class="fd-header">
+    <button type="button" class="fd-back" (click)="backToSchedule()" [title]="'fourD.backToSchedule' | translate">
+      <span class="material-symbols-outlined">arrow_back</span>
+    </button>
+    <div class="fd-title">
+      <span class="fd-eyebrow">{{ projectName || ('fourD.project' | translate) }}</span>
+      <h1>{{ 'fourD.title' | translate }}</h1>
+    </div>
+
+    <div class="fd-model-chip" *ngIf="activeModel">
+      <span class="material-symbols-outlined">deployed_code</span>
+      <span class="name" [title]="activeModel.originalFileName">{{ activeModel.originalFileName }}</span>
+      <span class="meta">v{{ activeModel.versionNumber }} · {{ formatBytes(activeModel.fileSize) }}
+        · {{ 'fourD.components' | translate: { count: (activeModel.componentCount ?? 0) | number } }}
+        <ng-container *ngIf="activeModel.lengthUnit"> · {{ activeModel.lengthUnit }}</ng-container>
+      </span>
+      <span class="meta" *ngIf="archivedCount">· {{ 'fourD.archived' | translate: { count: archivedCount } }}</span>
+    </div>
+
+    <div class="fd-header-actions">
+      <button type="button" class="fd-btn" (click)="refreshSchedule(true)" [title]="'fourD.refreshScheduleHint' | translate">
+        <span class="material-symbols-outlined">sync</span><span>{{ 'fourD.refreshSchedule' | translate }}</span>
+      </button>
+      <button type="button" class="fd-btn danger-ghost" *ngIf="activeModel" (click)="deleteActiveModel()" [disabled]="busy || phase === 'importing'">
+        <span class="material-symbols-outlined">delete</span><span>{{ 'fourD.deleteVersion' | translate }}</span>
+      </button>
+      <button type="button" class="fd-btn primary" (click)="openFilePicker()" [disabled]="phase === 'importing' || phase === 'loading' || !config">
+        <span class="material-symbols-outlined">upload</span>
+        <span>{{ (activeModel ? 'fourD.replaceModel' : 'fourD.uploadModel') | translate }}</span>
+      </button>
+      <input #fileInput type="file" hidden accept=".stp,.step,.glb" (change)="onFileChosen($event)" />
+    </div>
+  </header>
+
+  <div class="fd-notice" *ngIf="notice" [class.error]="notice.kind === 'error'" role="status">
+    <span class="material-symbols-outlined">{{ notice.kind === 'error' ? 'error' : 'info' }}</span>{{ notice.text }}
+  </div>
+
+  <div class="fd-body">
+    <!-- Assembly tree -->
+    <aside class="fd-tree" [class.disabled]="phase !== 'ready'">
+      <div class="fd-pane-head">
+        <span class="fd-pane-title">{{ 'fourD.assembly' | translate }}</span>
+        <button type="button" class="fd-icon" (click)="collapseAll()" [title]="'fourD.collapseAll' | translate">
+          <span class="material-symbols-outlined">unfold_less</span>
+        </button>
+      </div>
+      <div class="fd-search">
+        <span class="material-symbols-outlined">search</span>
+        <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch()" [placeholder]="'fourD.searchComponents' | translate" />
+      </div>
+      <div class="fd-segment" role="tablist">
+        <button type="button" [class.on]="treeFilter === 'all'" (click)="setFilter('all')">{{ 'fourD.filter.all' | translate }}</button>
+        <button type="button" [class.on]="treeFilter === 'assigned'" (click)="setFilter('assigned')">{{ 'fourD.filter.assigned' | translate }}</button>
+        <button type="button" [class.on]="treeFilter === 'unassigned'" (click)="setFilter('unassigned')">{{ 'fourD.filter.unassigned' | translate }}</button>
+      </div>
+
+      <div class="fd-tree-scroll" #treeScroll (scroll)="onTreeScroll()">
+        <div class="fd-tree-spacer" [style.height.px]="rows.length * rowHeight">
+          <div class="fd-tree-window" [style.transform]="'translateY(' + treeOffset + 'px)'">
+            <div class="fd-row" *ngFor="let row of visibleRows; trackBy: trackRow"
+                 [class.selected]="selection.has(row.node)"
+                 [class.flat]="!!row.context"
+                 [style.height.px]="rowHeight"
+                 [style.padding-left.px]="8 + row.depth * 14"
+                 [title]="row.context ? row.context + ' › ' + nodeName(row.node) : nodeName(row.node)"
+                 (click)="onRowClick(row, $event)" (dblclick)="onRowDoubleClick(row)">
+              <button type="button" class="fd-caret" *ngIf="row.hasChildren; else noCaret" (click)="toggleExpand(row, $event)">
+                <span class="material-symbols-outlined">{{ row.expanded ? 'expand_more' : 'chevron_right' }}</span>
+              </button>
+              <ng-template #noCaret><span class="fd-caret-gap"></span></ng-template>
+              <span class="fd-row-name">
+                {{ nodeName(row.node) }}
+                <small *ngIf="row.context" class="fd-row-context">{{ row.context }}</small>
+              </span>
+              <span class="fd-count" *ngIf="geometryCount(row.node) > 1">{{ geometryCount(row.node) | number }}</span>
+              <ng-container *ngIf="taskOf(row.node) as task">
+                <span class="fd-task-badge" [class.inherited]="!isExplicit(row.node)" [title]="taskLabel(task)">
+                  {{ task.wbsCode || '#' + task.id }}
+                </span>
+              </ng-container>
+              <button type="button" class="fd-eye" (click)="toggleHidden(row, $event)"
+                      [title]="(isHidden(row.node) ? 'fourD.show' : 'fourD.hide') | translate">
+                <span class="material-symbols-outlined">{{ isHidden(row.node) ? 'visibility_off' : 'visibility' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="fd-empty-tree" *ngIf="phase === 'ready' && !rows.length">{{ 'fourD.noMatch' | translate }}</div>
+      </div>
+      <div class="fd-tree-foot" *ngIf="index">
+        <span *ngIf="flatTruncated">{{ 'fourD.truncated' | translate: { count: 2000 } }}</span>
+        <span>{{ 'fourD.linkedSummary' | translate: { assigned: assignedCount | number, total: occurrenceCount | number } }}</span>
+      </div>
+    </aside>
+
+    <!-- Viewport -->
+    <section class="fd-viewport" #viewportWrap>
+      <div class="fd-canvas" #viewerHost></div>
+
+      <div class="fd-toolbar" *ngIf="phase === 'ready'">
+        <div class="fd-segment dark">
+          <button type="button" [class.on]="mode === 'model'" (click)="setMode('model')">
+            <span class="material-symbols-outlined">view_in_ar</span>{{ 'fourD.modeModel' | translate }}
+          </button>
+          <button type="button" [class.on]="mode === 'timeline'" (click)="setMode('timeline')">
+            <span class="material-symbols-outlined">movie</span>{{ 'fourD.modeTimelapse' | translate }}
+          </button>
+        </div>
+        <span class="fd-sep"></span>
+        <button type="button" class="fd-tool" (click)="fit()" [title]="'fourD.fit' | translate"><span class="material-symbols-outlined">fit_screen</span></button>
+        <button type="button" class="fd-tool" (click)="setView('iso')" [title]="'fourD.viewIso' | translate"><span class="material-symbols-outlined">deployed_code</span></button>
+        <button type="button" class="fd-tool" (click)="setView('top')" [title]="'fourD.viewTop' | translate"><span class="material-symbols-outlined">vertical_align_top</span></button>
+        <button type="button" class="fd-tool" (click)="setView('front')" [title]="'fourD.viewFront' | translate"><span class="material-symbols-outlined">crop_portrait</span></button>
+        <span class="fd-sep"></span>
+        <button type="button" class="fd-tool" (click)="hideSelection()" [disabled]="!selection.size" [title]="'fourD.hideSelection' | translate"><span class="material-symbols-outlined">visibility_off</span></button>
+        <button type="button" class="fd-tool" (click)="isolateSelection()" [disabled]="!selection.size" [title]="'fourD.isolate' | translate"><span class="material-symbols-outlined">center_focus_strong</span></button>
+        <button type="button" class="fd-tool" (click)="showAll()" [title]="'fourD.showAll' | translate"><span class="material-symbols-outlined">select_all</span></button>
+        <button type="button" class="fd-tool" *ngIf="mode === 'model'" [class.on]="colorByAssignment" (click)="toggleColorByAssignment()" [title]="'fourD.colorByAssignment' | translate"><span class="material-symbols-outlined">palette</span></button>
+        <span class="fd-sep"></span>
+        <button type="button" class="fd-tool" (click)="toggleFullscreen()" [title]="'fourD.fullscreen' | translate"><span class="material-symbols-outlined">{{ fullscreen ? 'fullscreen_exit' : 'fullscreen' }}</span></button>
+      </div>
+
+      <div class="fd-legend" *ngIf="phase === 'ready'">
+        <ng-container *ngIf="mode === 'timeline'; else modelLegend">
+          <span><i class="sw active"></i>{{ 'fourD.legend.inProgress' | translate }}</span>
+          <span><i class="sw base"></i>{{ 'fourD.legend.installed' | translate }}</span>
+          <span><i class="sw none"></i>{{ 'fourD.legend.notStarted' | translate }}</span>
+          <span *ngIf="showUnassigned"><i class="sw unassigned"></i>{{ 'fourD.legend.unassigned' | translate }}</span>
+          <span class="planned-tag">{{ 'fourD.plannedSimulation' | translate }}</span>
+        </ng-container>
+        <ng-template #modelLegend>
+          <span *ngIf="colorByAssignment"><i class="sw assigned"></i>{{ 'fourD.legend.linked' | translate }}</span>
+          <span *ngIf="colorByAssignment"><i class="sw unassigned"></i>{{ 'fourD.legend.unassigned' | translate }}</span>
+          <span><i class="sw selected"></i>{{ 'fourD.legend.selected' | translate }}</span>
+          <span *ngIf="highlightTaskId !== null"><i class="sw highlight"></i>{{ 'fourD.legend.taskComponents' | translate }}</span>
+        </ng-template>
+      </div>
+
+      <div class="fd-stats" *ngIf="phase === 'ready'">
+        {{ 'fourD.stats' | translate: { occurrences: occurrenceCount | number, parts: cad?.parts?.length ?? 0, triangles: triangleCount | number } }}
+      </div>
+
+      <div class="fd-overlay" *ngIf="phase === 'loading' || phase === 'importing'">
+        <div class="fd-progress-card">
+          <span class="fd-spinner"></span>
+          <strong>{{ phase === 'loading' ? ('fourD.progress.loading' | translate) : progressLabel }}</strong>
+          <div class="fd-bar" *ngIf="progressPercent !== null"><i [style.width.%]="progressPercent"></i></div>
+          <small>{{ 'fourD.progress.hint' | translate }}</small>
+        </div>
+      </div>
+
+      <div class="fd-overlay" *ngIf="phase === 'empty'">
+        <div class="fd-empty-card">
+          <span class="material-symbols-outlined big">view_in_ar</span>
+          <h2>{{ 'fourD.empty.title' | translate }}</h2>
+          <p>{{ 'fourD.empty.text' | translate: { max: config ? (config.maxUploadBytes / 1048576 | number: '1.0-0') : '-' } }}</p>
+          <button type="button" class="fd-btn primary" (click)="openFilePicker()">
+            <span class="material-symbols-outlined">upload</span>{{ 'fourD.uploadModel' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <div class="fd-overlay" *ngIf="phase === 'error'">
+        <div class="fd-empty-card error">
+          <span class="material-symbols-outlined big">error</span>
+          <h2>{{ 'fourD.error.title' | translate }}</h2>
+          <p>{{ errorMessage }}</p>
+          <button type="button" class="fd-btn" (click)="openFilePicker()">{{ 'fourD.uploadModel' | translate }}</button>
+        </div>
+      </div>
+
+      <div class="fd-warnings" *ngIf="phase === 'ready' && warnings.length">
+        <span class="material-symbols-outlined">warning</span>
+        <span>{{ warnings.join(' ') }}</span>
+      </div>
+    </section>
+
+    <!-- Assignment panel -->
+    <aside class="fd-panel" [class.disabled]="phase !== 'ready'">
+      <section class="fd-card">
+        <div class="fd-pane-head">
+          <span class="fd-pane-title">{{ 'fourD.selection' | translate }}</span>
+          <button type="button" class="fd-link" *ngIf="selection.size" (click)="setSelection([])">{{ 'fourD.clear' | translate }}</button>
+        </div>
+        <p class="fd-muted" *ngIf="!selection.size">{{ 'fourD.selectionHint' | translate }}</p>
+        <ng-container *ngIf="selection.size">
+          <div class="fd-selection-summary">
+            <strong>{{ 'fourD.selectedCount' | translate: { count: selection.size } }}</strong>
+            <span class="fd-muted">{{ 'fourD.selectedParts' | translate: { count: selectionGeometry | number } }}</span>
+          </div>
+          <ul class="fd-names">
+            <li *ngFor="let name of selectionNames">{{ name }}</li>
+            <li *ngIf="selection.size > 4" class="fd-muted">+{{ selection.size - 4 }}</li>
+          </ul>
+          <button type="button" class="fd-btn small" (click)="selectParentAssembly()">
+            <span class="material-symbols-outlined">arrow_upward</span>{{ 'fourD.selectParent' | translate }}
+          </button>
+        </ng-container>
+      </section>
+
+      <section class="fd-card">
+        <div class="fd-pane-head">
+          <span class="fd-pane-title">{{ 'fourD.linkToTask' | translate }}</span>
+        </div>
+        <div class="fd-search compact">
+          <span class="material-symbols-outlined">search</span>
+          <input type="search" [(ngModel)]="taskQuery" [placeholder]="'fourD.searchTasks' | translate" />
+        </div>
+        <select class="fd-select" [(ngModel)]="pickTaskId" size="7" [attr.aria-label]="'fourD.ganttTask' | translate">
+          <option *ngFor="let t of filteredTaskOptions" [ngValue]="t.id" [class.summary]="t.isSummary">
+            {{ taskIndent(t) }}{{ taskLabel(t) }} ({{ formatDay(t.startDay) }} → {{ formatDay(t.endDay) }})
+          </option>
+        </select>
+        <div class="fd-actions">
+          <button type="button" class="fd-btn primary" (click)="assignSelection()" [disabled]="!canEdit || !selection.size || pickTaskId === null">
+            <span class="material-symbols-outlined">link</span>{{ 'fourD.assign' | translate }}
+          </button>
+          <button type="button" class="fd-btn" (click)="unassignSelection()" [disabled]="!canEdit || !selectedExplicitCount">
+            <span class="material-symbols-outlined">link_off</span>{{ 'fourD.unassign' | translate }}
+          </button>
+        </div>
+        <p class="fd-muted small">{{ 'fourD.assignHint' | translate }}</p>
+      </section>
+
+      <section class="fd-card grow">
+        <div class="fd-pane-head">
+          <span class="fd-pane-title">{{ 'fourD.linkedTasks' | translate }}</span>
+          <span class="fd-muted">{{ loads.length }}</span>
+        </div>
+        <p class="fd-muted" *ngIf="!loads.length">{{ 'fourD.noLinkedTasks' | translate }}</p>
+        <div class="fd-task-list">
+          <div class="fd-task" *ngFor="let l of loads" [class.on]="highlightTaskId === l.task.id">
+            <button type="button" class="fd-task-main" (click)="focusTask(l.task.id)">
+              <span class="fd-task-name">{{ taskLabel(l.task) }}</span>
+              <span class="fd-muted small">{{ formatDay(l.task.startDay) }} → {{ formatDay(l.task.endDay) }} · {{ 'fourD.parts' | translate: { count: l.components | number } }}</span>
+            </button>
+            <button type="button" class="fd-icon" (click)="selectTaskComponents(l.task.id)" [title]="'fourD.selectLinked' | translate">
+              <span class="material-symbols-outlined">select</span>
+            </button>
+          </div>
+        </div>
+        <ng-container *ngIf="highlightTaskId !== null">
+          <div class="fd-pane-head sub"><span class="fd-pane-title">{{ 'fourD.linkedComponents' | translate }}</span></div>
+          <ul class="fd-linked">
+            <li *ngFor="let node of highlightedComponents">
+              <span [title]="nodeName(node)">{{ nodeName(node) }}</span>
+              <button type="button" class="fd-icon" (click)="unassignNodes([node])" [disabled]="!canEdit" [title]="'fourD.unassign' | translate">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </li>
+            <li *ngIf="!highlightedComponents.length" class="fd-muted">{{ 'fourD.inheritedOnly' | translate }}</li>
+          </ul>
+        </ng-container>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Construction time-lapse -->
+  <footer class="fd-timeline" [class.disabled]="phase !== 'ready'">
+    <div class="fd-tl-controls">
+      <button type="button" class="fd-play" (click)="togglePlay()" [disabled]="!hasTimeline" [title]="(playing ? 'fourD.pause' : 'fourD.play') | translate">
+        <span class="material-symbols-outlined">{{ playing ? 'pause' : 'play_arrow' }}</span>
+      </button>
+      <button type="button" class="fd-icon" (click)="restart()" [disabled]="!hasTimeline" [title]="'fourD.restart' | translate">
+        <span class="material-symbols-outlined">replay</span>
+      </button>
+      <button type="button" class="fd-icon" (click)="jumpToToday()" [disabled]="!hasTimeline" [title]="'fourD.today' | translate">
+        <span class="material-symbols-outlined">today</span>
+      </button>
+      <label class="fd-speed">
+        <span>{{ 'fourD.speed' | translate }}</span>
+        <select [(ngModel)]="speed">
+          <option *ngFor="let s of speeds" [ngValue]="s">{{ 'fourD.speedOption.' + s | translate }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="fd-tl-date">
+      <strong>{{ formatDay(day) }}</strong>
+      <small *ngIf="mode !== 'timeline'">{{ 'fourD.timelineIdle' | translate }}</small>
+    </div>
+
+    <div class="fd-tl-track">
+      <div class="fd-lanes">
+        <div class="fd-lane" *ngFor="let lane of lanes; trackBy: trackLane" [ngClass]="laneState(lane)"
+             [style.left.%]="lane.left" [style.width.%]="lane.width" [style.top.px]="lane.top" [style.height.px]="lane.height"
+             [title]="taskLabel(lane.task) + ' · ' + formatDay(lane.task.startDay) + ' → ' + formatDay(lane.task.endDay)"></div>
+        <div class="fd-today" *ngIf="todayPercent !== null" [style.left.%]="todayPercent" [title]="'fourD.today' | translate"></div>
+        <div class="fd-cursor" *ngIf="hasTimeline" [style.left.%]="cursorPercent"></div>
+      </div>
+      <input type="range" class="fd-range" [min]="startDay" [max]="endDay" step="1" [value]="day"
+             [disabled]="!hasTimeline" (input)="onSlider($any($event.target).value)" [attr.aria-label]="'fourD.timeline' | translate" />
+      <div class="fd-tl-bounds"><span>{{ formatDay(startDay) }}</span><span>{{ formatDay(endDay - 1) }}</span></div>
+      <div class="fd-tl-empty" *ngIf="phase === 'ready' && !lanes.length">{{ 'fourD.timelineEmpty' | translate }}</div>
+    </div>
+
+    <div class="fd-tl-progress">
+      <div class="fd-kpi planned" [title]="'fourD.plannedHint' | translate">
+        <span>{{ 'fourD.plannedProgress' | translate }}</span>
+        <strong>{{ snap?.plannedPercent ?? 0 }}%</strong>
+      </div>
+      <div class="fd-kpi recorded" [title]="'fourD.recordedHint' | translate">
+        <span>{{ 'fourD.recordedProgress' | translate }}</span>
+        <strong>{{ snap?.recordedPercent !== null && snap?.recordedPercent !== undefined ? snap?.recordedPercent + '%' : '–' }}</strong>
+      </div>
+      <label class="fd-check">
+        <input type="checkbox" [checked]="showUnassigned" (change)="toggleShowUnassigned()" />
+        {{ 'fourD.showUnassigned' | translate }}
+      </label>
+    </div>
+
+    <div class="fd-tl-active">
+      <span class="fd-muted small">{{ 'fourD.activeTasks' | translate }}</span>
+      <ng-container *ngIf="mode === 'timeline' && snap?.active?.length; else noActive">
+        <span class="fd-active-chip" *ngFor="let a of snap?.active?.slice(0, 4)">{{ taskLabel(a.task) }} · {{ a.plannedPercent }}%</span>
+        <span class="fd-muted small" *ngIf="(snap?.active?.length ?? 0) > 4">+{{ (snap?.active?.length ?? 0) - 4 }}</span>
+      </ng-container>
+      <ng-template #noActive><span class="fd-muted small">–</span></ng-template>
+    </div>
+  </footer>
+</div>
