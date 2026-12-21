@@ -34,7 +34,8 @@ export interface GmProjectScheduleTask {
   assignedUserName?: string;
   dependencies?: TaskDependencyDto[];
   predecessorLabel?: string; 
-   milestoneTypeId?: number | null; 
+   milestoneTypeId?: number | null;
+     calendarId?: number | null; 
 }
 
 export interface TaskDependencyDto {

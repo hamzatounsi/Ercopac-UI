@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, Renderer2, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef,  ChangeDetectorRef, EventEmitter, Input, OnChanges, OnDestroy, Output, Renderer2, SimpleChanges, ViewChild } from '@angular/core';
 
 interface CalendarDay {
   date: Date;
@@ -41,13 +41,17 @@ export class GanttDatePickerComponent implements OnChanges, OnDestroy {
   private popupMountTimer: ReturnType<typeof setTimeout> | null = null;
   private positionUpdateFrame: number | null = null;
 
-  constructor(private renderer: Renderer2) {}
+  constructor(private renderer: Renderer2,private changeDetector: ChangeDetectorRef ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['value'] && this.value && !this.calendarOpen) {
-      this.viewDate = this.parseDate(this.value) ?? new Date();
-    }
+  if (changes['value'] && this.value && !this.calendarOpen) {
+    this.viewDate = this.parseDate(this.value) ?? new Date();
   }
+  // ✅ Forcer le recalcul du calendrier quand workingDays change
+  if (changes['workingDays']) {
+    this.changeDetector.markForCheck();
+  }
+}
 
   get monthLabel(): string {
     return this.viewDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });

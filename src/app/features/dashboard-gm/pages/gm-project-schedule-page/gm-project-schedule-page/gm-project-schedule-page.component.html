@@ -300,12 +300,12 @@
 
           <div class="cell editable-cell col-date mono-date" *ngIf="columnVisibility.actualStart" [class.milestone-date-cell]="isMilestone(task) && columnVisibility.actualFinish" (click)="$event.stopPropagation()">
             <span *ngIf="isSummary(task); else actualStartPicker" class="readonly-date-value">{{ formatDateForDisplay(task.actualStart) }}</span>
-            <ng-template #actualStartPicker><app-gantt-date-picker [value]="formatDateForInput(task.actualStart)" [workingDays]="activeWorkingDays" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneDate' | translate) : ('gm.schedule.actualStart' | translate)" (valueChange)="onInlineDateChange(task, 'actualStart', $event)"></app-gantt-date-picker></ng-template>
+            <ng-template #actualStartPicker><app-gantt-date-picker [value]="formatDateForInput(task.actualStart)" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneDate' | translate) : ('gm.schedule.actualStart' | translate)" (valueChange)="onInlineDateChange(task, 'actualStart', $event)"></app-gantt-date-picker></ng-template>
           </div>
 
           <div class="cell editable-cell col-date mono-date" *ngIf="columnVisibility.actualFinish && (!isMilestone(task) || !columnVisibility.actualStart)" (click)="$event.stopPropagation()">
             <span *ngIf="isSummary(task); else actualEndPicker" class="readonly-date-value">{{ formatDateForDisplay(task.actualEnd) }}</span>
-            <ng-template #actualEndPicker><app-gantt-date-picker [value]="formatDateForInput(isMilestone(task) ? task.actualStart : task.actualEnd)" [workingDays]="activeWorkingDays" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneDate' | translate) : ('gm.schedule.actualFinish' | translate)" (valueChange)="onInlineDateChange(task, isMilestone(task) ? 'actualStart' : 'actualEnd', $event)"></app-gantt-date-picker></ng-template>
+            <ng-template #actualEndPicker><app-gantt-date-picker [value]="formatDateForInput(isMilestone(task) ? task.actualStart : task.actualEnd)" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneDate' | translate) : ('gm.schedule.actualFinish' | translate)" (valueChange)="onInlineDateChange(task, isMilestone(task) ? 'actualStart' : 'actualEnd', $event)"></app-gantt-date-picker></ng-template>
           </div>
 
           <div class="cell editable-cell col-dur" *ngIf="columnVisibility.duration" (click)="$event.stopPropagation()">
@@ -357,7 +357,7 @@
 
           <div class="cell editable-cell col-date mono-date" *ngIf="columnVisibility.baselineStart" [class.milestone-date-cell]="isMilestone(task) && columnVisibility.baselineEnd" (click)="$event.stopPropagation()">
             <span *ngIf="isSummary(task); else baselineStartPicker" class="readonly-date-value">{{ formatDateForDisplay(getBaselineStart(task)) }}</span>
-            <ng-template #baselineStartPicker><app-gantt-date-picker [value]="formatDateForInput(getBaselineStart(task))" [workingDays]="activeWorkingDays" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneBaselineDate' | translate) : ('gm.schedule.baselineStart' | translate)" (valueChange)="onInlineDateChange(task, 'baselineStart', $event)"></app-gantt-date-picker></ng-template>
+            <ng-template #baselineStartPicker><app-gantt-date-picker [value]="formatDateForInput(getBaselineStart(task))" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneBaselineDate' | translate) : ('gm.schedule.baselineStart' | translate)" (valueChange)="onInlineDateChange(task, 'baselineStart', $event)"></app-gantt-date-picker></ng-template>
           </div>
 
           <!-- ✅ MILESTONE DROPDOWN CELL -->
@@ -377,7 +377,7 @@
 
           <div class="cell editable-cell col-date mono-date" *ngIf="columnVisibility.baselineEnd && (!isMilestone(task) || !columnVisibility.baselineStart)" (click)="$event.stopPropagation()">
             <span *ngIf="isSummary(task); else baselineEndPicker" class="readonly-date-value">{{ formatDateForDisplay(getBaselineEnd(task)) }}</span>
-            <ng-template #baselineEndPicker><app-gantt-date-picker [value]="formatDateForInput(isMilestone(task) ? getBaselineStart(task) : getBaselineEnd(task))" [workingDays]="activeWorkingDays" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneBaselineDate' | translate) : ('gm.schedule.baselineEnd' | translate)" (valueChange)="onInlineDateChange(task, isMilestone(task) ? 'baselineStart' : 'baselineEnd', $event)"></app-gantt-date-picker></ng-template>
+            <ng-template #baselineEndPicker><app-gantt-date-picker [value]="formatDateForInput(isMilestone(task) ? getBaselineStart(task) : getBaselineEnd(task))" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="isMilestone(task) ? ('gm.schedule.milestoneBaselineDate' | translate) : ('gm.schedule.baselineEnd' | translate)" (valueChange)="onInlineDateChange(task, isMilestone(task) ? 'baselineStart' : 'baselineEnd', $event)"></app-gantt-date-picker></ng-template>
           </div>
         </div>
 
@@ -438,10 +438,10 @@
             (click)="openTaskDrawer(task)"
             (contextmenu)="openContextMenu($event, task)"
           >
-            <div
-              class="gantt-grid-line"
-              *ngFor="let day of timelineDays; trackBy: trackTimelineDay"
-              [class.non-working-day]="isNonWorkingDay(day)"
+         <div
+  class="gantt-grid-line"
+  *ngFor="let day of timelineDays; trackBy: trackTimelineDay"
+  [class.non-working-day]="isNonWorkingDayFor(day, task)"
               [class.month-separator]="day.isMonthStart"
               [style.width.px]="dayWidth"
             ></div>
@@ -565,6 +565,15 @@
                     <option [ngValue]="true">{{ 'common.yes' | translate }}</option>
                   </select>
                 </div>
+                <!-- Dans sp-task-grid, après le champ customer -->
+<!-- Dans sp-task-grid, après le champ customer -->
+<div class="sp-field sp-col-calendar" *ngIf="isActivity(selectedTask)">
+  <label>{{ 'gm.schedule.calendar' | translate }}</label>
+  <select formControlName="calendarId">
+    <option [ngValue]="null">{{ 'gm.schedule.projectCalendar' | translate }}</option>
+    <option *ngFor="let cal of calendars" [ngValue]="cal.id">{{ cal.name }}</option>
+  </select>
+</div>
               </div>
             </div>
 
@@ -578,11 +587,11 @@
                       <div class="sp-field"><label>{{ 'gm.schedule.actualEnd' | translate }}</label><span class="sp-readonly-value">{{ formatDateForDisplay(taskForm.get('actualEnd')?.value) }}</span></div>
                     </ng-container>
                     <ng-template #actualDateEditor><ng-container *ngIf="isMilestone(selectedTask); else actualDateRange">
-                      <div class="sp-field"><label>{{ 'gm.schedule.actualDate' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualStart')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.actualMilestoneDate' | translate" (valueChange)="setTaskFormDate('actualStart', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.actualDate' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualStart')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.actualMilestoneDate' | translate" (valueChange)="setTaskFormDate('actualStart', $event)"></app-gantt-date-picker></div>
                     </ng-container></ng-template>
                     <ng-template #actualDateRange>
-                      <div class="sp-field"><label>{{ 'gm.schedule.actualStart' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualStart')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.actualStart2' | translate" (valueChange)="setTaskFormDate('actualStart', $event)"></app-gantt-date-picker></div>
-                      <div class="sp-field"><label>{{ 'gm.schedule.actualEnd' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualEnd')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.actualEnd2' | translate" (valueChange)="setTaskFormDate('actualEnd', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.actualStart' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualStart')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.actualStart2' | translate" (valueChange)="setTaskFormDate('actualStart', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.actualEnd' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('actualEnd')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.actualEnd2' | translate" (valueChange)="setTaskFormDate('actualEnd', $event)"></app-gantt-date-picker></div>
                     </ng-template>
                   </div>
                 </div>
@@ -594,11 +603,11 @@
                       <div class="sp-field"><label>{{ 'gm.schedule.baselineEnd' | translate }}</label><span class="sp-readonly-value">{{ formatDateForDisplay(taskForm.get('baselineEnd')?.value) }}</span></div>
                     </ng-container>
                     <ng-template #baselineDateEditor><ng-container *ngIf="isMilestone(selectedTask); else baselineDateRange">
-                      <div class="sp-field"><label>{{ 'gm.schedule.baselineDate' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineStart')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.baselineMilestoneDate' | translate" (valueChange)="setTaskFormDate('baselineStart', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.baselineDate' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineStart')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.baselineMilestoneDate' | translate" (valueChange)="setTaskFormDate('baselineStart', $event)"></app-gantt-date-picker></div>
                     </ng-container></ng-template>
                     <ng-template #baselineDateRange>
-                      <div class="sp-field"><label>{{ 'gm.schedule.baselineStart' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineStart')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.baselineStart2' | translate" (valueChange)="setTaskFormDate('baselineStart', $event)"></app-gantt-date-picker></div>
-                      <div class="sp-field"><label>{{ 'gm.schedule.baselineEnd' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineEnd')?.value" [workingDays]="activeWorkingDays" [ariaLabel]="'gm.schedule.baselineEnd2' | translate" (valueChange)="setTaskFormDate('baselineEnd', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.baselineStart' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineStart')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.baselineStart2' | translate" (valueChange)="setTaskFormDate('baselineStart', $event)"></app-gantt-date-picker></div>
+                      <div class="sp-field"><label>{{ 'gm.schedule.baselineEnd' | translate }}</label><app-gantt-date-picker [value]="taskForm.get('baselineEnd')?.value" [workingDays]="workingDaysList(selectedTask)" [ariaLabel]="'gm.schedule.baselineEnd2' | translate" (valueChange)="setTaskFormDate('baselineEnd', $event)"></app-gantt-date-picker></div>
                     </ng-template>
                   </div>
                 </div>

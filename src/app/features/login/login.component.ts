@@ -133,7 +133,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
     { image: 'assets/landing/PM2.jpeg', key: 'tracker' },
     { image: 'assets/landing/PM3.jpeg', key: 'dashboard' },
     { image: 'assets/landing/PM4.jpeg', key: 'resources' },
-     { image: 'assets/landing/PM5.jpeg', key: 'resources' },
+  
   ];
   readonly modules = [
     { icon: 'calendar_month', key: 'mod.schedule' },

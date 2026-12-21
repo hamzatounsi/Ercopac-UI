@@ -567,7 +567,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       status: [''],
       color: [''],
       assignedUserId: [null],
-      resourceType: ['']
+      resourceType: [''],
+      calendarId: [null]
     });
   }
 
@@ -597,7 +598,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       status: task.status ?? '',
       color: task.color ?? '',
       assignedUserId: task.assignedUserId ?? null,
-      resourceType: task.resourceType ?? ''
+      resourceType: task.resourceType ?? '',
+      calendarId: task.calendarId ?? null
     };
   }
 
@@ -667,9 +669,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (changed === 'baselineStart') {
       const duration = this.normalizeDuration(task.durationDays);
       task.durationDays = duration;
-      if (task.baselineStart) {
-        task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1);
-      }
+   if (task.baselineStart) {
+  task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1, task);
+}
       task.plannedStart = task.baselineStart ?? undefined;
       task.plannedEnd = task.baselineEnd ?? undefined;
       return true;
@@ -677,7 +679,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (changed === 'baselineEnd') {
       if (this.hasInvalidDateRange(task.baselineStart, task.baselineEnd)) return false;
       if (task.baselineStart && task.baselineEnd) {
-        task.durationDays = this.calculateScheduledDurationDays(task.baselineStart, task.baselineEnd);
+        task.durationDays = this.calculateScheduledDurationDays(task.baselineStart, task.baselineEnd,task);
       }
       task.plannedStart = task.baselineStart ?? undefined;
       task.plannedEnd = task.baselineEnd ?? undefined;
@@ -687,25 +689,25 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       const duration = this.normalizeDuration(task.durationDays);
       task.durationDays = duration;
       if (task.actualStart) {
-        task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1);
+        task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1,task);
       }
       return true;
     }
     if (changed === 'actualEnd') {
       if (this.hasInvalidDateRange(task.actualStart, task.actualEnd)) return false;
       if (task.actualStart && task.actualEnd) {
-        task.durationDays = this.calculateScheduledDurationDays(task.actualStart, task.actualEnd);
+        task.durationDays = this.calculateScheduledDurationDays(task.actualStart, task.actualEnd,task);
       }
       return true;
     }
     const duration = this.normalizeDuration(task.durationDays);
     task.durationDays = duration;
     if (task.baselineStart) {
-      task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1);
+      task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1,task);
       task.plannedStart = task.baselineStart;
       task.plannedEnd = task.baselineEnd;
     }
-    if (task.actualStart) task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1);
+    if (task.actualStart) task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1,task);
     return true;
   }
 
@@ -713,37 +715,64 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const duration = Number(value);
     return Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : 1;
   }
+private getWorkingDays(): Set<number> {
+  return new Set(this.activeWorkingDays);
+}
 
-  private getWorkingDays(): Set<number> {
-    return new Set(this.activeWorkingDays);
+/** ✅ GARDEE : Utilisée par normalizeImportedTaskDates et isNonWorkingDay (fallback projet) */
+private isWorkingDate(date: Date): boolean {
+  return this.getWorkingDays().has(date.getDay() || 7);
+}
+
+// ✅ CORRECTION — Ajouter des méthodes qui acceptent une tâche
+workingDaysList(task?: GmProjectScheduleTask | null): number[] {
+  if (!task?.calendarId) return this.activeWorkingDays;
+  const calendar = this.calendars.find(c => c.id === task.calendarId);
+  return calendar?.workingDays ?? this.activeWorkingDays;
+}
+
+/** ✅ PUBLIC — accepte null ET undefined */
+isWorkingDateForTask(date: Date, task?: GmProjectScheduleTask | null): boolean {
+  const workingDays = this.workingDaysList(task);
+  return new Set(workingDays).has(date.getDay() || 7);
+}
+/** Ajoute des jours ouvrés selon le calendrier de la tâche */
+private addScheduledDaysToDateStringForTask(dateStr: string, days: number, task?: GmProjectScheduleTask | null): string {
+  const cursor = this.toDateOnly(dateStr);
+  const direction = days < 0 ? -1 : 1;
+  let remaining = Math.abs(days);
+  while (remaining > 0) {
+    cursor.setDate(cursor.getDate() + direction);
+    if (this.isWorkingDateForTask(cursor, task)) remaining--;
   }
+  return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+}
+/** ✅ PUBLIC — utilisée dans le template HTML */
+isNonWorkingDayFor(day: TimelineDay, task?: GmProjectScheduleTask | null): boolean {
+  return !this.isWorkingDateForTask(day.date, task);
+}
 
-  private isWorkingDate(date: Date): boolean {
-    return this.getWorkingDays().has(date.getDay() || 7);
+private calculateScheduledDurationDays(start: string, end: string, task?: GmProjectScheduleTask): number {
+  const cursor = this.toDateOnly(start);
+  const last = this.toDateOnly(end);
+  let duration = 0;
+  while (cursor <= last) {
+    if (this.isWorkingDateForTask(cursor, task)) duration++;  // ✅ Utilise le calendrier de l'activité
+    cursor.setDate(cursor.getDate() + 1);
   }
+  return Math.max(1, duration);
+}
 
-  private calculateScheduledDurationDays(start: string, end: string): number {
-    const cursor = this.toDateOnly(start);
-    const last = this.toDateOnly(end);
-    let duration = 0;
-    while (cursor <= last) {
-      if (this.isWorkingDate(cursor)) duration++;
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return Math.max(1, duration);
+private addScheduledDaysToDateString(dateStr: string, days: number, task?: GmProjectScheduleTask): string {
+  const cursor = this.toDateOnly(dateStr);
+  const direction = days < 0 ? -1 : 1;
+  let remaining = Math.abs(days);
+  while (remaining > 0) {
+    cursor.setDate(cursor.getDate() + direction);
+    if (this.isWorkingDateForTask(cursor, task)) remaining--;  // ✅ Utilise le calendrier de l'activité
   }
-
-  private addScheduledDaysToDateString(dateStr: string, days: number): string {
-    const cursor = this.toDateOnly(dateStr);
-    const direction = days < 0 ? -1 : 1;
-    let remaining = Math.abs(days);
-    while (remaining > 0) {
-      cursor.setDate(cursor.getDate() + direction);
-      if (this.isWorkingDate(cursor)) remaining--;
-    }
-    return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-  }
-
+  return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+}
   private hasInvalidDateRange(start?: string | null, end?: string | null): boolean {
     if (!start || !end) return false;
     const normalizedStart = this.normalizeDateString(start);
@@ -1980,6 +2009,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   saveCalendar(): void {
     const name = this.calendarName.trim();
     if (!name || !this.calendarWorkingDays.length) return;
+    const isDefault = this.editingCalendarId === null ? this.calendars.length === 0 : false;
     const payload = { name, workingDays: this.calendarWorkingDays, hoursPerDay: 8, startTime: '08:00', isDefault: this.editingCalendarId === null };
     const request = this.editingCalendarId === null
       ? this.calendarService.createCalendar(this.projectId, payload)
@@ -1992,9 +2022,43 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   makeCalendarDefault(calendarId: number): void {
     this.calendarService.makeDefault(this.projectId, calendarId).subscribe({ next: () => this.loadSchedule(), error: (err) => console.error('Failed to make calendar default', err) });
   }
-  deleteCalendar(calendarId: number): void {
-    this.calendarService.deleteCalendar(this.projectId, calendarId).subscribe({ next: () => this.loadCalendars(), error: (err) => console.error('Failed to delete calendar', err) });
+deleteCalendar(calendarId: number): void {
+  this.calendarService.deleteCalendar(this.projectId, calendarId).subscribe({
+    next: () => {
+      this.loadCalendars();
+      this.loadSchedule();  // ✅ Recharge les tâches pour recalculer les durées
+    },
+    error: (err) => console.error('Failed to delete calendar', err)
+  });
+}
+onCalendarChange(event: Event): void {
+  const select = event.target as HTMLSelectElement;
+  const calendarId = select.value ? Number(select.value) : null;
+  
+  if (!this.selectedTask) return;
+  
+  // Mettre à jour la tâche locale
+  this.selectedTask.calendarId = calendarId;
+  this.taskForm.patchValue({ calendarId }, { emitEvent: false });
+  
+  // Recalculer la date de fin si début + durée sont définis
+  if (this.selectedTask.baselineStart && this.selectedTask.durationDays) {
+    const duration = this.selectedTask.durationDays;
+    const endDate = this.addScheduledDaysToDateStringForTask(
+      this.selectedTask.baselineStart,
+      duration - 1,
+      this.selectedTask
+    );
+    this.selectedTask.baselineEnd = endDate;
+    this.selectedTask.plannedEnd = endDate;
+    this.taskForm.patchValue({
+      baselineEnd: endDate,
+      plannedEnd: endDate
+    }, { emitEvent: false });
   }
+  
+  this.refreshGanttView();
+}
   getCalendarDaysLabel(days: number[]): string {
     const map: Record<number, string> = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
     return days.map(d => map[d]).join('-');
@@ -2889,7 +2953,7 @@ scrollToBottom(): void {
     if (this.isMilestone(task)) return 0;
     const start = mode === 'actual' ? task.actualStart : task.baselineStart ?? task.plannedStart;
     const end = mode === 'actual' ? task.actualEnd : task.baselineEnd ?? task.plannedEnd;
-    return start && end ? this.calculateScheduledDurationDays(start, end) : this.normalizeDuration(task.durationDays);
+    return start && end ? this.calculateScheduledDurationDays(start, end,task) : this.normalizeDuration(task.durationDays);
   }
   private buildTaskUpdatePayload(task: GmProjectScheduleTask): GmUpdateProjectTaskRequest {
     const isActivity = this.isActivity(task);
@@ -2919,7 +2983,8 @@ scrollToBottom(): void {
       status: task.status ?? '',
       milestoneTypeId: task.milestoneTypeId ?? null,
       color: task.color ?? '',
-      assignedUserId: isActivity ? task.assignedUserId ?? undefined : undefined
+      assignedUserId: isActivity ? task.assignedUserId ?? undefined : undefined,
+      calendarId: isActivity ? task.calendarId ?? null : null 
     };
   }
   private recalculateTaskFromPredecessors(
@@ -2953,11 +3018,11 @@ scrollToBottom(): void {
       const predEnd = predEndValue ? this.normalizeDateString(predEndValue) : predStart;
       if (!predStart && !predEnd) continue;
       switch (type) {
-        case 'SS': if (predStart) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predStart, lag)); break;
-        case 'FF': if (predEnd) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predEnd, lag)); break;
-        case 'SF': if (predStart) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predStart, lag)); break;
+        case 'SS': if (predStart) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predStart, lag,task)); break;
+        case 'FF': if (predEnd) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predEnd, lag,task)); break;
+        case 'SF': if (predStart) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predStart, lag,task)); break;
         default:
-          if (predEnd) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predEnd, lag + 1));
+          if (predEnd) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predEnd, lag + 1,task));
           break;
       }
     }
@@ -2968,12 +3033,12 @@ scrollToBottom(): void {
       if (!milestoneDate) return false;
       newStart = milestoneDate; newEnd = milestoneDate;
     } else if (requiredStart && requiredEnd) {
-      const startFromEnd = this.addScheduledDaysToDateString(requiredEnd, -(duration - 1));
+      const startFromEnd = this.addScheduledDaysToDateString(requiredEnd, -(duration - 1),task);
       newStart = this.maxDateString(requiredStart, startFromEnd);
-      newEnd = this.addScheduledDaysToDateString(newStart!, duration - 1);
-      if (this.compareDateStrings(newEnd, requiredEnd) < 0) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1)); }
-    } else if (requiredStart) { newStart = requiredStart; newEnd = this.addScheduledDaysToDateString(newStart, duration - 1); }
-    else if (requiredEnd) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1)); }
+      newEnd = this.addScheduledDaysToDateString(newStart!, duration - 1,task);
+      if (this.compareDateStrings(newEnd, requiredEnd) < 0) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1),task); }
+    } else if (requiredStart) { newStart = requiredStart; newEnd = this.addScheduledDaysToDateString(newStart, duration - 1,task); }
+    else if (requiredEnd) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1),task); }
     newStart = this.normalizeDateString(newStart);
     newEnd = this.normalizeDateString(newEnd);
     const changed = newStart !== oldStart || newEnd !== oldEnd;
