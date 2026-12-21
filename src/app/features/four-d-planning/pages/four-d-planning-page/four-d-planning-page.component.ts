@@ -39,6 +39,7 @@ interface Lane { task: PlanTask; left: number; width: number; top: number; heigh
 export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('viewerHost', { static: true }) viewerHost!: ElementRef<HTMLDivElement>;
   @ViewChild('viewportWrap', { static: true }) viewportWrap!: ElementRef<HTMLElement>;
+  @ViewChild('shell', { static: true }) shell!: ElementRef<HTMLElement>;
   @ViewChild('treeScroll') treeScroll?: ElementRef<HTMLDivElement>;
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
@@ -168,7 +169,7 @@ export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDest
 
   @HostListener('document:fullscreenchange')
   onFullscreenChange(): void {
-    this.fullscreen = document.fullscreenElement === this.viewportWrap.nativeElement;
+    this.fullscreen = document.fullscreenElement === this.shell.nativeElement;
   }
 
   // ------------------------------------------------------------------ loading
@@ -382,6 +383,8 @@ export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDest
     for (let i = 0; i < this.index.count; i++) if (this.index.hasGeometry(i) && this.effTask[i] >= 0) assigned++;
     this.assignedCount = assigned;
     if (this.treeFilter !== 'all') this.rebuildRows();
+    // links changed: the time-lapse lanes (and whether playback is possible) follow immediately, keeping the cursor
+    this.updateTimelineRange(false);
   }
 
   taskOf(node: number): PlanTask | null {
@@ -709,8 +712,9 @@ export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDest
     this.viewer?.setView(preset);
   }
 
+  /** The whole workspace goes full screen, so the time-lapse toolbar stays available. */
   toggleFullscreen(): void {
-    const el = this.viewportWrap.nativeElement;
+    const el = this.shell.nativeElement;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen?.();
   }
@@ -794,6 +798,11 @@ export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDest
     return this.endDay > this.startDay;
   }
 
+  /** Playback needs at least one Gantt task linked to components; without one the controls stay visible but disabled. */
+  get canPlay(): boolean {
+    return this.hasTimeline && this.lanes.length > 0;
+  }
+
   get cursorPercent(): number {
     return this.hasTimeline ? ((this.day - this.startDay) / (this.endDay - this.startDay)) * 100 : 0;
   }
@@ -829,7 +838,7 @@ export class FourDPlanningPageComponent implements OnInit, AfterViewInit, OnDest
 
   togglePlay(): void {
     if (this.playing) { this.stopPlay(); return; }
-    if (!this.hasTimeline) return;
+    if (!this.canPlay) return;
     if (this.mode !== 'timeline') this.setMode('timeline');
     if (this.day >= this.endDay) this.day = this.startDay;
     this.playing = true;

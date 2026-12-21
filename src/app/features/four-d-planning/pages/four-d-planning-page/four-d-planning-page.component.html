@@ -1,4 +1,4 @@
-<div class="fd-shell">
+<div class="fd-shell" #shell [class.is-fullscreen]="fullscreen">
   <!-- Header -->
   <header class="fd-header">
     <button type="button" class="fd-back" (click)="backToSchedule()" [title]="'fourD.backToSchedule' | translate">
@@ -259,15 +259,16 @@
   </div>
 
   <!-- Construction time-lapse -->
-  <footer class="fd-timeline" [class.disabled]="phase !== 'ready'">
+  <!-- Always rendered and never covered: playback is disabled (not hidden) until tasks are linked -->
+  <footer class="fd-timeline" role="toolbar" [attr.aria-label]="'fourD.timeline' | translate" [class.disabled]="phase !== 'ready'">
     <div class="fd-tl-controls">
-      <button type="button" class="fd-play" (click)="togglePlay()" [disabled]="!hasTimeline" [title]="(playing ? 'fourD.pause' : 'fourD.play') | translate">
+      <button type="button" class="fd-play" (click)="togglePlay()" [disabled]="!canPlay" [title]="(playing ? 'fourD.pause' : 'fourD.play') | translate">
         <span class="material-symbols-outlined">{{ playing ? 'pause' : 'play_arrow' }}</span>
       </button>
-      <button type="button" class="fd-icon" (click)="restart()" [disabled]="!hasTimeline" [title]="'fourD.restart' | translate">
+      <button type="button" class="fd-icon" (click)="restart()" [disabled]="!canPlay" [title]="'fourD.restart' | translate">
         <span class="material-symbols-outlined">replay</span>
       </button>
-      <button type="button" class="fd-icon" (click)="jumpToToday()" [disabled]="!hasTimeline" [title]="'fourD.today' | translate">
+      <button type="button" class="fd-icon" (click)="jumpToToday()" [disabled]="!canPlay" [title]="'fourD.today' | translate">
         <span class="material-symbols-outlined">today</span>
       </button>
       <label class="fd-speed">
@@ -292,7 +293,7 @@
         <div class="fd-cursor" *ngIf="hasTimeline" [style.left.%]="cursorPercent"></div>
       </div>
       <input type="range" class="fd-range" [min]="startDay" [max]="endDay" step="1" [value]="day"
-             [disabled]="!hasTimeline" (input)="onSlider($any($event.target).value)" [attr.aria-label]="'fourD.timeline' | translate" />
+             [disabled]="!canPlay" (input)="onSlider($any($event.target).value)" [attr.aria-label]="'fourD.timeline' | translate" />
       <div class="fd-tl-bounds"><span>{{ formatDay(startDay) }}</span><span>{{ formatDay(endDay - 1) }}</span></div>
       <div class="fd-tl-empty" *ngIf="phase === 'ready' && !lanes.length">{{ 'fourD.timelineEmpty' | translate }}</div>
     </div>

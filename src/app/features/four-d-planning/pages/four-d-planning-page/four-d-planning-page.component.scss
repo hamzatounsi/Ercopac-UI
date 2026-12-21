@@ -12,12 +12,22 @@
 
 .material-symbols-outlined { font-size: 19px; line-height: 1; }
 
+// Rows: header, notice, body (takes what is left and scrolls inside), time-lapse toolbar (always laid out last).
+// No min-height here: a minimum taller than the window used to push the toolbar below the clipped edge.
 .fd-shell {
   height: 100%;
-  min-height: 560px;
+  min-height: 0;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   background: var(--pm-bg);
+  &:fullscreen, &.is-fullscreen { width: 100vw; height: 100vh; height: 100dvh; }
+  // Fixed rows: the notice row is often empty, and without explicit placement the body slid into the "auto" row
+  // (growing to its content) while the toolbar took the flexible row and was pushed off-screen.
+  > .fd-header { grid-row: 1; }
+  > .fd-notice { grid-row: 2; }
+  > .fd-body { grid-row: 3; }
+  > .fd-timeline { grid-row: 4; }
 }
 
 // ---------- header
@@ -86,6 +96,7 @@
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) 320px;
   min-height: 0;
+  overflow: hidden;
 }
 .disabled { opacity: .55; pointer-events: none; }
 
@@ -250,6 +261,8 @@
 
 // ---------- time-lapse
 .fd-timeline {
+  position: relative; z-index: 30;   // above viewport overlays and panels
+  min-width: 0;
   display: grid;
   grid-template-columns: auto 150px minmax(200px, 1fr) auto;
   grid-template-areas: "controls date track progress" "active active active active";
@@ -300,4 +313,26 @@
 }
 @media (max-width: 1000px) {
   .fd-timeline { grid-template-columns: auto 1fr; grid-template-areas: "controls date" "track track" "progress progress" "active active"; }
+}
+
+// Tablet / phone: model first, then tree and panel, scrolling inside the body; the toolbar stays pinned below.
+@media (max-width: 900px) {
+  .fd-header { flex-wrap: wrap; }
+  .fd-header-actions { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .fd-model-chip { order: 3; max-width: 100%; }
+  .fd-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 58%) auto auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .fd-tree { height: 340px; border-right: 0; border-top: 1px solid var(--pm-border); }
+  .fd-panel { border-left: 0; border-top: 1px solid var(--pm-border); overflow: visible; }
+  .fd-timeline { column-gap: var(--pm-space-2); padding: 8px var(--pm-space-3); }
+}
+@media (max-width: 600px) {
+  .fd-timeline { grid-template-areas: "controls date" "track track" "progress progress"; row-gap: 4px; }
+  .fd-tl-active, .fd-check, .fd-speed > span { display: none; }
+  .fd-kpi { min-width: 0; flex: 1; padding: 2px 8px; strong { font-size: var(--pm-text-md); } }
+  .fd-tl-date { align-items: flex-end; text-align: right; }
 }
