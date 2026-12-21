@@ -94,24 +94,107 @@
 </div>
 
 <!-- Le modal reste inchangé -->
-<div class="modal-backdrop" *ngIf="showForm" (click)="showForm=false">
+<div class="modal-backdrop" *ngIf="showForm" (click)="closeForm()">
   <form class="modal" (click)="$event.stopPropagation()" (ngSubmit)="save()">
     <div class="modal-header">
       {{ i18n.t('leads.modal.title') }}
-      <button type="button" class="icon-btn" style="margin-left:auto" (click)="showForm=false">✕</button>
+      <button type="button" class="icon-btn" style="margin-left:auto" (click)="closeForm()">✕</button>
     </div>
     <div class="modal-body field-grid">
-      <div class="field full">
-        <label>{{ i18n.t('leads.modal.fullName') }}</label>
-        <input name="name" [(ngModel)]="form.fullName">
+      <div class="field full bc-toggle">
+        <button type="button" class="btn" [class.active]="scannerOpen" (click)="toggleScanner()" data-testid="scan-card-toggle">
+          <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>{{ i18n.t('leads.scan.button') }}
+        </button>
       </div>
+      <app-crm-business-card-scanner *ngIf="scannerOpen" class="full" (scanned)="onCardScanned($event)"></app-crm-business-card-scanner>
+      <div class="bc-warning full" *ngIf="scannedCard && scanLowQuality">{{ i18n.t('leads.scan.reviewWarning') }}</div>
+
+      <ng-container *ngIf="scannedCard; else fullNameField">
+        <div class="field">
+          <label>{{ i18n.t('leads.scan.firstName') }}</label>
+          <input name="firstName" [(ngModel)]="firstName" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>{{ i18n.t('leads.scan.lastName') }}</label>
+          <input name="lastName" [(ngModel)]="lastName" autocomplete="off">
+        </div>
+      </ng-container>
+      <ng-template #fullNameField>
+        <div class="field full">
+          <label>{{ i18n.t('leads.modal.fullName') }}</label>
+          <input name="name" [(ngModel)]="form.fullName">
+        </div>
+      </ng-template>
       <div class="field full">
         <label>{{ i18n.t('leads.modal.account') }}</label>
         <select name="account" [(ngModel)]="form.accountId">
-          <option [ngValue]="null">{{ i18n.t('leads.modal.selectAccount') }}</option>
+          <option [ngValue]="null">{{ scannedCard ? i18n.t('leads.scan.account.newOption') : i18n.t('leads.modal.selectAccount') }}</option>
           <option *ngFor="let account of accounts" [ngValue]="account.id">{{ account.name }}</option>
         </select>
       </div>
+
+      <ng-container *ngIf="scannedCard">
+        <div class="notice full" *ngIf="cardAccountState === 'searching'">{{ i18n.t('leads.scan.account.searching') }}</div>
+        <div class="bc-success full" *ngIf="cardAccountState === 'found' && form.accountId" data-testid="account-found">
+          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+          {{ i18n.t('leads.scan.account.found', { name: selectedAccountName() }) }}
+        </div>
+        <div class="bc-candidates full" *ngIf="cardAccountState === 'multiple'" data-testid="account-candidates">
+          <p>{{ i18n.t('leads.scan.account.multiple') }}</p>
+          <label *ngFor="let candidate of accountCandidates" class="bc-candidate">
+            <input type="radio" name="accountCandidate" [checked]="form.accountId === candidate.id" (change)="selectCandidate(candidate)">
+            <span>
+              <strong>{{ candidate.name }}</strong>
+              <small>
+                {{ candidate.matchType === 'SIMILAR' ? i18n.t('leads.scan.account.matchSimilar')
+                   : candidate.domainMatch && !candidate.nameMatch ? i18n.t('leads.scan.account.matchDomain')
+                   : i18n.t('leads.scan.account.matchName') }}<ng-container *ngIf="candidate.city || candidate.country"> · {{ candidate.city }}{{ candidate.city && candidate.country ? ', ' : '' }}{{ candidate.country }}</ng-container>
+              </small>
+            </span>
+          </label>
+          <label class="bc-candidate">
+            <input type="radio" name="accountCandidate" [checked]="!form.accountId" (change)="selectCandidate(null)">
+            <span><strong>{{ i18n.t('leads.scan.account.createNew') }}</strong></span>
+          </label>
+        </div>
+        <div class="form-error full" *ngIf="cardAccountState === 'error'">{{ i18n.t('leads.scan.account.error') }}</div>
+
+        <fieldset class="bc-new-account full" *ngIf="needsNewAccount()" data-testid="new-account">
+          <legend>{{ i18n.t('leads.scan.account.newTitle') }}</legend>
+          <div class="notice" *ngIf="cardAccount.name.trim() && cardAccountState !== 'searching'">
+            {{ i18n.t('leads.scan.account.willCreate', { name: cardAccount.name.trim() }) }}
+          </div>
+          <div class="field-grid">
+            <div class="field full">
+              <label>{{ i18n.t('leads.scan.account.company') }}</label>
+              <input name="cardCompany" [(ngModel)]="cardAccount.name" (change)="detectAccount()" autocomplete="off">
+            </div>
+            <div class="field full">
+              <label>{{ i18n.t('leads.scan.account.website') }}</label>
+              <input name="cardWebsite" [(ngModel)]="cardAccount.website" (change)="detectAccount()" autocomplete="off">
+            </div>
+            <div class="field full">
+              <label>{{ i18n.t('leads.scan.account.address') }}</label>
+              <input name="cardAddress" [(ngModel)]="cardAccount.address" autocomplete="off">
+            </div>
+            <div class="field">
+              <label>{{ i18n.t('leads.scan.account.postalCode') }}</label>
+              <input name="cardPostalCode" [(ngModel)]="cardAccount.postalCode" autocomplete="off">
+            </div>
+            <div class="field">
+              <label>{{ i18n.t('leads.scan.account.city') }}</label>
+              <input name="cardCity" [(ngModel)]="cardAccount.city" autocomplete="off">
+            </div>
+            <div class="field full">
+              <label>{{ i18n.t('leads.scan.account.country') }}</label>
+              <select name="cardCountry" [(ngModel)]="cardAccount.country">
+                <option value="">—</option>
+                <option *ngFor="let country of countries.options(cardAccount.country)" [value]="country">{{ country }}</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+      </ng-container>
       <div class="field">
         <label>{{ i18n.t('leads.modal.jobTitle') }}</label>
         <input name="job" [(ngModel)]="form.jobTitle">
@@ -145,10 +228,13 @@
         <label>{{ i18n.t('leads.modal.notes') }}</label>
         <textarea name="notes" [(ngModel)]="form.notes"></textarea>
       </div>
+      <div class="bc-warning full" *ngIf="duplicateLeads.length" data-testid="duplicate-warning">
+        {{ i18n.t('leads.scan.duplicate.warning', { names: duplicateNames() }) }}
+      </div>
       <div class="form-error full" *ngIf="error">{{ error }}</div>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn" (click)="showForm=false">{{ i18n.t('leads.modal.cancel') }}</button>
+      <button type="button" class="btn" (click)="closeForm()">{{ i18n.t('leads.modal.cancel') }}</button>
       <button class="btn primary" [disabled]="saving">{{ saving ? i18n.t('leads.modal.creating') : i18n.t('leads.modal.create') }}</button>
     </div>
   </form>

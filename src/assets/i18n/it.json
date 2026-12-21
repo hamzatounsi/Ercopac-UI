@@ -313,6 +313,7 @@
       "workspaces": "Aree di lavoro"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organizzazione",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "Cerca nei record CRM"
@@ -440,6 +441,63 @@
         "unassigned": "Non assegnato"
       },
       "pageTitle": "Contatti",
+      "scan": {
+        "button": "Scansiona biglietto da visita",
+        "scanning": "Lettura del biglietto… {{progress}}%",
+        "loadingEngine": "Caricamento del motore di riconoscimento testo…",
+        "previewAlt": "Anteprima del biglietto da visita",
+        "privacy": "L'immagine viene letta su questo dispositivo. Non viene mai caricata né conservata.",
+        "done": "{{count}} campi compilati dal biglietto. Controllali prima di salvare.",
+        "lowQuality": "Alcuni testi potrebbero essere stati letti male (immagine sfocata o poco contrastata).",
+        "reviewWarning": "Controlla ogni campo: il biglietto era difficile da leggere.",
+        "firstName": "Nome *",
+        "lastName": "Cognome",
+        "error": {
+          "failed": "Impossibile leggere il biglietto. Riprova o compila il modulo manualmente.",
+          "unreadable": "Nessun testo riconosciuto. Prova una foto più nitida e ben illuminata, oppure compila il modulo manualmente."
+        },
+        "account": {
+          "searching": "Ricerca di un account esistente…",
+          "found": "Account esistente trovato: {{name}}. Il lead sarà collegato a questo account.",
+          "multiple": "Più account potrebbero corrispondere. Seleziona quello corretto:",
+          "createNew": "Nessuno di questi, crea un nuovo account",
+          "newOption": "Nuovo account (dal biglietto)",
+          "willCreate": "Nessun account esistente corrisponde. Al salvataggio del lead verrà creato un nuovo account \"{{name}}\".",
+          "newTitle": "Nuovo account",
+          "company": "Nome dell'azienda *",
+          "website": "Sito web",
+          "address": "Indirizzo",
+          "postalCode": "CAP",
+          "city": "Città",
+          "country": "Paese",
+          "matchName": "stesso nome",
+          "matchDomain": "stesso dominio web",
+          "matchSimilar": "nome simile",
+          "error": "Impossibile verificare gli account esistenti. Puoi comunque selezionare un account manualmente."
+        },
+        "duplicate": {
+          "warning": "Esiste già un lead con questo indirizzo e-mail: {{names}}.",
+          "confirm": "Esiste già un lead con l'indirizzo e-mail {{email}} ({{names}}). Creare comunque un altro lead?"
+        },
+        "cameraPreview": "Anteprima della fotocamera",
+        "cameraStarting": "Avvio della fotocamera…",
+        "frameHint": "Posiziona il biglietto nella cornice",
+        "capture": "Scatta foto",
+        "retake": "Scatta di nuovo",
+        "camera": {
+          "retry": "Riprova",
+          "permissionTitle": "Accesso alla fotocamera negato",
+          "permission": "Consenti l'accesso alla fotocamera per questo sito nelle impostazioni del browser, poi riprova. Puoi anche compilare il modulo manualmente.",
+          "noCameraTitle": "Nessuna fotocamera trovata",
+          "noCamera": "Su questo dispositivo non è disponibile alcuna fotocamera. Compila il modulo manualmente.",
+          "insecureTitle": "Connessione sicura necessaria",
+          "insecure": "La fotocamera funziona solo in HTTPS. Apri Projectum tramite il suo indirizzo https://.",
+          "busyTitle": "Fotocamera occupata",
+          "busy": "La fotocamera è usata da un'altra applicazione. Chiudila e riprova.",
+          "unavailableTitle": "Fotocamera non disponibile",
+          "unavailable": "Impossibile avviare la fotocamera. Riprova o compila il modulo manualmente."
+        }
+      },
       "searchPlaceholder": "Cerca contatti…",
       "totalLeads": "contatti totali"
     },

@@ -313,6 +313,7 @@
       "workspaces": "工作区"
     },
     "layout": {
+      "menu": "菜单",
       "organisation": "组织",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "搜索 CRM 记录"
@@ -440,6 +441,63 @@
         "unassigned": "未分配"
       },
       "pageTitle": "潜在客户",
+      "scan": {
+        "button": "扫描名片",
+        "scanning": "正在识别名片… {{progress}}%",
+        "loadingEngine": "正在加载文字识别引擎…",
+        "previewAlt": "名片预览",
+        "privacy": "图片仅在本设备上识别，绝不会上传或保存。",
+        "done": "已从名片填写 {{count}} 个字段。保存前请检查。",
+        "lowQuality": "部分文字可能识别有误（图片模糊或对比度低）。",
+        "reviewWarning": "请检查每个字段：名片较难识别。",
+        "firstName": "名 *",
+        "lastName": "姓",
+        "error": {
+          "failed": "无法识别名片。请重试或手动填写表单。",
+          "unreadable": "未识别到文字。请尝试更清晰、光线更好的照片，或手动填写表单。"
+        },
+        "account": {
+          "searching": "正在查找现有客户…",
+          "found": "已找到现有客户：{{name}}。潜在客户将关联到该客户。",
+          "multiple": "可能有多个客户匹配。请选择正确的客户：",
+          "createNew": "都不是，新建客户",
+          "newOption": "新客户（来自名片）",
+          "willCreate": "没有匹配的现有客户。保存潜在客户时将新建客户“{{name}}”。",
+          "newTitle": "新客户",
+          "company": "公司名称 *",
+          "website": "网站",
+          "address": "地址",
+          "postalCode": "邮政编码",
+          "city": "城市",
+          "country": "国家",
+          "matchName": "名称相同",
+          "matchDomain": "网站域名相同",
+          "matchSimilar": "名称相似",
+          "error": "无法检查现有客户。您仍可手动选择客户。"
+        },
+        "duplicate": {
+          "warning": "已存在使用此邮箱的潜在客户：{{names}}。",
+          "confirm": "已存在邮箱为 {{email}} 的潜在客户（{{names}}）。仍要创建新的潜在客户吗？"
+        },
+        "cameraPreview": "相机预览",
+        "cameraStarting": "正在启动相机…",
+        "frameHint": "请将名片放入框内",
+        "capture": "拍照",
+        "retake": "重新拍照",
+        "camera": {
+          "retry": "重试",
+          "permissionTitle": "相机访问被拒绝",
+          "permission": "请在浏览器设置中允许本网站使用相机，然后重试。您也可以手动填写表单。",
+          "noCameraTitle": "未找到相机",
+          "noCamera": "此设备没有可用的相机。请手动填写表单。",
+          "insecureTitle": "需要安全连接",
+          "insecure": "相机仅在 HTTPS 下可用。请通过 https:// 地址打开 Projectum。",
+          "busyTitle": "相机被占用",
+          "busy": "相机正被其他应用使用。请关闭该应用后重试。",
+          "unavailableTitle": "相机不可用",
+          "unavailable": "无法启动相机。请重试或手动填写表单。"
+        }
+      },
       "searchPlaceholder": "搜索联系人…",
       "totalLeads": "个潜在客户"
     },

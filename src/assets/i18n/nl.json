@@ -313,6 +313,7 @@
       "workspaces": "Werkruimten"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organisatie",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "CRM-records zoeken"
@@ -440,6 +441,63 @@
         "unassigned": "Niet toegewezen"
       },
       "pageTitle": "Leads",
+      "scan": {
+        "button": "Visitekaartje scannen",
+        "scanning": "Kaartje wordt gelezen… {{progress}}%",
+        "loadingEngine": "Tekstherkenning wordt geladen…",
+        "previewAlt": "Voorbeeld van het visitekaartje",
+        "privacy": "De afbeelding wordt op dit apparaat gelezen. Ze wordt nooit geüpload of bewaard.",
+        "done": "{{count}} velden ingevuld vanaf het kaartje. Controleer ze vóór het opslaan.",
+        "lowQuality": "Sommige tekst is mogelijk verkeerd gelezen (onscherpe of contrastarme afbeelding).",
+        "reviewWarning": "Controleer elk veld: het kaartje was moeilijk leesbaar.",
+        "firstName": "Voornaam *",
+        "lastName": "Achternaam",
+        "error": {
+          "failed": "Het kaartje kon niet worden gelezen. Probeer opnieuw of vul het formulier handmatig in.",
+          "unreadable": "Geen tekst herkend. Probeer een scherpere, goed belichte foto of vul het formulier handmatig in."
+        },
+        "account": {
+          "searching": "Zoeken naar een bestaand account…",
+          "found": "Bestaand account gevonden: {{name}}. De lead wordt eraan gekoppeld.",
+          "multiple": "Meerdere accounts kunnen overeenkomen. Selecteer het juiste:",
+          "createNew": "Geen van deze, nieuw account aanmaken",
+          "newOption": "Nieuw account (van het kaartje)",
+          "willCreate": "Geen bestaand account komt overeen. Bij het opslaan van de lead wordt een nieuw account \"{{name}}\" aangemaakt.",
+          "newTitle": "Nieuw account",
+          "company": "Bedrijfsnaam *",
+          "website": "Website",
+          "address": "Adres",
+          "postalCode": "Postcode",
+          "city": "Plaats",
+          "country": "Land",
+          "matchName": "zelfde naam",
+          "matchDomain": "zelfde webdomein",
+          "matchSimilar": "vergelijkbare naam",
+          "error": "Bestaande accounts konden niet worden gecontroleerd. U kunt nog steeds handmatig een account kiezen."
+        },
+        "duplicate": {
+          "warning": "Er bestaat al een lead met dit e-mailadres: {{names}}.",
+          "confirm": "Er bestaat al een lead met het e-mailadres {{email}} ({{names}}). Toch een nieuwe lead aanmaken?"
+        },
+        "cameraPreview": "Cameravoorbeeld",
+        "cameraStarting": "Camera wordt gestart…",
+        "frameHint": "Plaats het kaartje in het kader",
+        "capture": "Foto maken",
+        "retake": "Opnieuw maken",
+        "camera": {
+          "retry": "Opnieuw proberen",
+          "permissionTitle": "Cameratoegang geweigerd",
+          "permission": "Sta cameratoegang voor deze site toe in de browserinstellingen en probeer het opnieuw. U kunt het formulier ook handmatig invullen.",
+          "noCameraTitle": "Geen camera gevonden",
+          "noCamera": "Er is geen camera beschikbaar op dit apparaat. Vul het formulier handmatig in.",
+          "insecureTitle": "Beveiligde verbinding vereist",
+          "insecure": "De camera werkt alleen via HTTPS. Open Projectum via het https://-adres.",
+          "busyTitle": "Camera bezet",
+          "busy": "De camera wordt door een andere app gebruikt. Sluit die en probeer het opnieuw.",
+          "unavailableTitle": "Camera niet beschikbaar",
+          "unavailable": "De camera kon niet worden gestart. Probeer opnieuw of vul het formulier handmatig in."
+        }
+      },
       "searchPlaceholder": "Contacten zoeken…",
       "totalLeads": "leads in totaal"
     },

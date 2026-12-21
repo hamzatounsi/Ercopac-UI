@@ -59,3 +59,11 @@
     }
   }
 }
+/* Phone: one-line title with ellipsis, stage buttons sized to their label and swipeable. */
+@media (max-width: 700px) {
+  .detail-top { gap: 6px; }
+  .detail-top strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail-top a, .detail-top > span { flex-shrink: 0; }
+  .stage-bar { padding: 8px 12px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  .stage-bar button { flex: 0 0 auto; min-width: max-content; padding: 4px 12px; scroll-snap-align: start; }
+}

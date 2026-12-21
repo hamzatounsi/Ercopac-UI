@@ -313,6 +313,7 @@
       "workspaces": "Espaces de travail"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organisation",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "Rechercher dans le CRM"
@@ -440,6 +441,63 @@
         "unassigned": "Non attribué"
       },
       "pageTitle": "Prospects",
+      "scan": {
+        "button": "Scanner une carte de visite",
+        "scanning": "Lecture de la carte… {{progress}} %",
+        "loadingEngine": "Chargement du moteur de reconnaissance de texte…",
+        "previewAlt": "Aperçu de la carte de visite",
+        "privacy": "L'image est lue sur cet appareil. Elle n'est jamais envoyée ni conservée.",
+        "done": "{{count}} champs remplis depuis la carte. Vérifiez-les avant d'enregistrer.",
+        "lowQuality": "Certains textes ont pu être mal lus (image floue ou peu contrastée).",
+        "reviewWarning": "Vérifiez chaque champ : la carte était difficile à lire.",
+        "firstName": "Prénom *",
+        "lastName": "Nom",
+        "error": {
+          "failed": "La carte n'a pas pu être lue. Réessayez ou remplissez le formulaire manuellement.",
+          "unreadable": "Aucun texte reconnu. Essayez une photo plus nette et bien éclairée, ou remplissez le formulaire manuellement."
+        },
+        "account": {
+          "searching": "Recherche d'un compte existant…",
+          "found": "Compte existant trouvé : {{name}}. Le lead y sera rattaché.",
+          "multiple": "Plusieurs comptes peuvent correspondre. Sélectionnez le bon :",
+          "createNew": "Aucun de ceux-ci, créer un nouveau compte",
+          "newOption": "Nouveau compte (depuis la carte)",
+          "willCreate": "Aucun compte existant ne correspond. Un nouveau compte « {{name}} » sera créé à l'enregistrement du lead.",
+          "newTitle": "Nouveau compte",
+          "company": "Nom de l'entreprise *",
+          "website": "Site web",
+          "address": "Adresse",
+          "postalCode": "Code postal",
+          "city": "Ville",
+          "country": "Pays",
+          "matchName": "même nom",
+          "matchDomain": "même domaine web",
+          "matchSimilar": "nom proche",
+          "error": "Les comptes existants n'ont pas pu être vérifiés. Vous pouvez toujours sélectionner un compte manuellement."
+        },
+        "duplicate": {
+          "warning": "Un lead avec cette adresse e-mail existe déjà : {{names}}.",
+          "confirm": "Un lead avec l'adresse e-mail {{email}} existe déjà ({{names}}). Créer quand même un autre lead ?"
+        },
+        "cameraPreview": "Aperçu de la caméra",
+        "cameraStarting": "Démarrage de la caméra…",
+        "frameHint": "Placez la carte dans le cadre",
+        "capture": "Prendre la photo",
+        "retake": "Reprendre la photo",
+        "camera": {
+          "retry": "Réessayer",
+          "permissionTitle": "Accès à la caméra refusé",
+          "permission": "Autorisez l'accès à la caméra pour ce site dans les réglages du navigateur, puis réessayez. Vous pouvez aussi remplir le formulaire manuellement.",
+          "noCameraTitle": "Aucune caméra détectée",
+          "noCamera": "Aucune caméra n'est disponible sur cet appareil. Remplissez le formulaire manuellement.",
+          "insecureTitle": "Connexion sécurisée requise",
+          "insecure": "La caméra ne fonctionne qu'en HTTPS. Ouvrez Projectum via son adresse https://.",
+          "busyTitle": "Caméra occupée",
+          "busy": "La caméra est utilisée par une autre application. Fermez-la et réessayez.",
+          "unavailableTitle": "Caméra indisponible",
+          "unavailable": "La caméra n'a pas pu démarrer. Réessayez ou remplissez le formulaire manuellement."
+        }
+      },
       "searchPlaceholder": "Rechercher des contacts…",
       "totalLeads": "prospects au total"
     },

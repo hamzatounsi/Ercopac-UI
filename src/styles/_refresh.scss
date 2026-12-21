@@ -50,7 +50,9 @@
 
 // ---------- page entrance (content behind each workspace router-outlet) ----------
 @keyframes pm-page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-:where(router-outlet + *) { animation: pm-page-in var(--pm-duration-slow) var(--pm-ease) both; }
+/* "backwards", not "both": a transform kept after the animation would make every routed page the
+   containing block of position:fixed dialogs (they were placed relative to the page, not the screen). */
+:where(router-outlet + *) { animation: pm-page-in var(--pm-duration-slow) var(--pm-ease) backwards; }
 
 // ---------- scrollbars ----------
 * { scrollbar-width: thin; scrollbar-color: var(--pm-border-strong) transparent; }
