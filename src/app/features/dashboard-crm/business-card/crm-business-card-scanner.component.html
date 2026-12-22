@@ -1,0 +1,51 @@
+<section class="bc-scanner" [attr.aria-busy]="state === 'starting' || state === 'scanning'">
+  <!-- Live camera with the card positioning frame -->
+  <div class="bc-camera" *ngIf="state === 'starting' || state === 'live'">
+    <video #video autoplay muted playsinline [attr.aria-label]="i18n.t('leads.scan.cameraPreview')"></video>
+    <div class="bc-frame-layer" aria-hidden="true">
+      <div #frame class="bc-frame" [style.width.%]="frameWidth" [style.aspect-ratio]="frameRatio"></div>
+    </div>
+    <div class="bc-camera-status" *ngIf="state === 'starting'">
+      <span class="bc-spinner" aria-hidden="true"></span>{{ i18n.t('leads.scan.cameraStarting') }}
+    </div>
+    <p class="bc-frame-hint" *ngIf="state === 'live'">{{ i18n.t('leads.scan.frameHint') }}</p>
+    <button type="button" class="bc-shutter" (click)="capture()" [disabled]="state !== 'live'"
+            [attr.aria-label]="i18n.t('leads.scan.capture')" [title]="i18n.t('leads.scan.capture')" data-testid="card-capture">
+      <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+    </button>
+  </div>
+
+  <!-- Captured photo, OCR progress and result -->
+  <div class="bc-result" *ngIf="state === 'scanning' || state === 'done'">
+    <img *ngIf="photoUrl" [src]="photoUrl" [alt]="i18n.t('leads.scan.previewAlt')">
+    <div class="bc-result-side">
+      <div class="bc-progress" *ngIf="state === 'scanning'" role="status">
+        <span class="bc-spinner" aria-hidden="true"></span>
+        <span>{{ progress > 0 ? i18n.t('leads.scan.scanning', { progress: progress }) : i18n.t('leads.scan.loadingEngine') }}</span>
+        <div class="bc-bar"><div [style.width.%]="progress"></div></div>
+      </div>
+      <div class="form-error" *ngIf="error" role="alert">{{ error }}</div>
+      <div class="notice" *ngIf="notice && state === 'done'">{{ notice }}</div>
+      <div class="bc-warning" *ngIf="warning && state === 'done'">{{ warning }}</div>
+      <button type="button" class="btn" (click)="retake()" [disabled]="state === 'scanning'" data-testid="card-retake">
+        <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>{{ i18n.t('leads.scan.retake') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Camera problems -->
+  <div class="bc-camera-error" *ngIf="state === 'error'" role="alert" data-testid="camera-error">
+    <span class="material-symbols-outlined" aria-hidden="true">no_photography</span>
+    <div>
+      <strong>{{ i18n.t('leads.scan.camera.' + cameraError + 'Title') }}</strong>
+      <p>{{ i18n.t('leads.scan.camera.' + cameraError) }}</p>
+      <button type="button" class="btn" (click)="startCamera()" *ngIf="cameraError !== 'insecure'">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>{{ i18n.t('leads.scan.camera.retry') }}
+      </button>
+    </div>
+  </div>
+
+  <p class="bc-privacy">
+    <span class="material-symbols-outlined" aria-hidden="true">lock</span>{{ i18n.t('leads.scan.privacy') }}
+  </p>
+</section>

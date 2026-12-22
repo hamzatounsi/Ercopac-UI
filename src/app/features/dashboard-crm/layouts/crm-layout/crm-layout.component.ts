@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, HostListener, OnDestroy } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, Subscription } from 'rxjs';
 import { forkJoin } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { CrmPermissionsService } from '../../services/crm-permissions.service';
@@ -16,7 +17,7 @@ interface CrmSearchResults {
 }
 
 @Component({ selector: 'app-crm-layout', templateUrl: './crm-layout.component.html', styleUrls: ['./crm-layout.component.scss'] })
-export class CrmLayoutComponent {
+export class CrmLayoutComponent implements OnDestroy {
 readonly mainItems = [
   { label: 'Dashboard', icon: 'dashboard', route: '/crm/dashboard', key: 'nav.dashboard' },
   { label: 'Accounts', icon: 'business_center', route: '/crm/accounts', key: 'nav.accounts' },
@@ -36,6 +37,10 @@ readonly mainItems = [
   searching = false;
   showResults = false;
   results: CrmSearchResults = { accounts: [], leads: [], opportunities: [] };
+  /** Phones and tablets: the sidebar is a drawer and the search opens over the header. */
+  navOpen = false;
+  searchOpen = false;
+  private readonly navigation: Subscription;
 
   constructor(
     private router: Router,
@@ -44,7 +49,18 @@ readonly mainItems = [
     public permissions: CrmPermissionsService,
     public i18n: CrmI18nService
   ) {
-    
+    this.navigation = this.router.events.pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(() => { this.navOpen = false; this.searchOpen = false; });
+  }
+
+  ngOnDestroy(): void {
+    this.navigation.unsubscribe();
+  }
+
+  @HostListener('document:keydown.escape')
+  closeOverlays(): void {
+    this.navOpen = false;
+    this.searchOpen = false;
   }
 
   get organisation(): string { return this.auth.getOrganisationName() || this.i18n.t('layout.organisation'); }

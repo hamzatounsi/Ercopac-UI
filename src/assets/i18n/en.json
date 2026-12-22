@@ -313,11 +313,14 @@
       "workspaces": "Workspaces"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organisation",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "Search CRM records"
     },
     "leadDetail": {
+      "created": "Lead created.",
+      "createdIncomplete": "Lead created. Some details are missing: complete them when you can.",
       "activityPlaceholder": "Describe the activity…",
       "activityTitle": "Activity",
       "additionalInfoTitle": "Additional information",
@@ -440,6 +443,65 @@
         "unassigned": "Unassigned"
       },
       "pageTitle": "Leads",
+      "scan": {
+        "button": "Scan business card",
+        "scanning": "Reading the card… {{progress}}%",
+        "loadingEngine": "Loading the text recognition engine…",
+        "previewAlt": "Business card preview",
+        "privacy": "The image is read on this device. It is never uploaded or stored.",
+        "done": "{{count}} fields filled from the card. Review them before saving.",
+        "lowQuality": "Some text may have been misread (blurry or low-contrast image).",
+        "reviewWarning": "Check every field: the card was hard to read.",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "error": {
+          "failed": "The card could not be read. Try again or fill in the form manually.",
+          "unreadable": "No text was recognised. Try a sharper, well-lit photo, or fill in the form manually.",
+          "nothingUsable": "Nothing usable was read. Enter at least a name, a company, an e-mail address or a phone number."
+        },
+        "account": {
+          "searching": "Looking for an existing account…",
+          "found": "Existing account found: {{name}}. The lead will be linked to it.",
+          "multiple": "Several accounts may match. Select the correct one:",
+          "createNew": "None of these, create a new account",
+          "newOption": "New account (from the card)",
+          "willCreate": "No existing account matches. A new account \"{{name}}\" will be created when the lead is saved.",
+          "none": "No company was read: the lead will be saved without an account. You can link it to an account later.",
+          "newTitle": "New account",
+          "company": "Company name",
+          "website": "Website",
+          "address": "Address",
+          "postalCode": "Postal code",
+          "city": "City",
+          "country": "Country",
+          "matchName": "same name",
+          "matchDomain": "same website domain",
+          "matchSimilar": "similar name",
+          "error": "Existing accounts could not be checked. You can still select an account manually."
+        },
+        "duplicate": {
+          "warning": "A lead with this e-mail address already exists: {{names}}.",
+          "confirm": "A lead with the e-mail address {{email}} already exists ({{names}}). Create another lead anyway?"
+        },
+        "cameraPreview": "Camera preview",
+        "cameraStarting": "Starting the camera…",
+        "frameHint": "Place the card inside the frame",
+        "capture": "Take picture",
+        "retake": "Retake picture",
+        "camera": {
+          "retry": "Try again",
+          "permissionTitle": "Camera access denied",
+          "permission": "Allow camera access for this site in your browser settings, then try again. You can still fill in the form manually.",
+          "noCameraTitle": "No camera found",
+          "noCamera": "No camera is available on this device. Fill in the form manually.",
+          "insecureTitle": "Secure connection required",
+          "insecure": "The camera only works over HTTPS. Open Projectum through its https:// address.",
+          "busyTitle": "Camera busy",
+          "busy": "The camera is used by another application. Close it and try again.",
+          "unavailableTitle": "Camera unavailable",
+          "unavailable": "The camera could not be started. Try again or fill in the form manually."
+        }
+      },
       "searchPlaceholder": "Search contacts…",
       "totalLeads": "total leads"
     },

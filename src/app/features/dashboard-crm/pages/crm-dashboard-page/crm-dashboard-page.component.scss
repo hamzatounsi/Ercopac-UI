@@ -425,3 +425,16 @@
     grid-template-columns: 1fr;
   }
 }
+/* ─ Phone ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .crm-page { padding: 14px; }
+  .page-header { flex-direction: column; margin-bottom: 16px; }
+  .header-actions { width: 100%; flex-wrap: wrap; }
+  .header-actions > * { flex: 1 1 auto; }
+  .pipeline-card, .activity-card, .closing-card, .source-card { padding: 14px; }
+  .closing-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .closing-card .crm-table { min-width: 460px; }
+  /* pipeline: swipe one stage at a time, the next one peeks in */
+  .pipeline-columns { scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .pipeline-col { min-width: 74%; scroll-snap-align: start; }
+}

@@ -313,11 +313,14 @@
       "workspaces": "Arbeitsbereiche"
     },
     "layout": {
+      "menu": "Menü",
       "organisation": "Organisation",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "CRM-Datensätze suchen"
     },
     "leadDetail": {
+      "created": "Lead erstellt.",
+      "createdIncomplete": "Lead erstellt. Einige Angaben fehlen: Ergänzen Sie sie, sobald Sie können.",
       "activityPlaceholder": "Aktivität beschreiben…",
       "activityTitle": "Aktivität",
       "additionalInfoTitle": "Zusätzliche Informationen",
@@ -440,6 +443,65 @@
         "unassigned": "Nicht zugewiesen"
       },
       "pageTitle": "Leads",
+      "scan": {
+        "button": "Visitenkarte scannen",
+        "scanning": "Karte wird gelesen… {{progress}} %",
+        "loadingEngine": "Texterkennung wird geladen…",
+        "previewAlt": "Vorschau der Visitenkarte",
+        "privacy": "Das Bild wird auf diesem Gerät gelesen. Es wird nie hochgeladen oder gespeichert.",
+        "done": "{{count}} Felder aus der Karte ausgefüllt. Bitte vor dem Speichern prüfen.",
+        "lowQuality": "Manche Texte wurden eventuell falsch gelesen (unscharfes oder kontrastarmes Bild).",
+        "reviewWarning": "Bitte jedes Feld prüfen: Die Karte war schwer lesbar.",
+        "firstName": "Vorname",
+        "lastName": "Nachname",
+        "error": {
+          "failed": "Die Karte konnte nicht gelesen werden. Erneut versuchen oder das Formular manuell ausfüllen.",
+          "unreadable": "Kein Text erkannt. Versuchen Sie ein schärferes, gut beleuchtetes Foto oder füllen Sie das Formular manuell aus.",
+          "nothingUsable": "Es konnte nichts Verwertbares gelesen werden. Geben Sie mindestens einen Namen, ein Unternehmen, eine E-Mail-Adresse oder eine Telefonnummer ein."
+        },
+        "account": {
+          "searching": "Suche nach einem bestehenden Account…",
+          "found": "Bestehender Account gefunden: {{name}}. Der Lead wird damit verknüpft.",
+          "multiple": "Mehrere Accounts kommen in Frage. Wählen Sie den richtigen:",
+          "createNew": "Keiner davon, neuen Account anlegen",
+          "newOption": "Neuer Account (aus der Karte)",
+          "willCreate": "Kein bestehender Account passt. Beim Speichern des Leads wird ein neuer Account „{{name}}“ angelegt.",
+          "none": "Kein Unternehmen erkannt: Der Lead wird ohne Account gespeichert. Sie können ihn später einem Account zuordnen.",
+          "newTitle": "Neuer Account",
+          "company": "Firmenname",
+          "website": "Website",
+          "address": "Adresse",
+          "postalCode": "Postleitzahl",
+          "city": "Ort",
+          "country": "Land",
+          "matchName": "gleicher Name",
+          "matchDomain": "gleiche Web-Domain",
+          "matchSimilar": "ähnlicher Name",
+          "error": "Bestehende Accounts konnten nicht geprüft werden. Sie können einen Account weiterhin manuell auswählen."
+        },
+        "duplicate": {
+          "warning": "Ein Lead mit dieser E-Mail-Adresse existiert bereits: {{names}}.",
+          "confirm": "Ein Lead mit der E-Mail-Adresse {{email}} existiert bereits ({{names}}). Trotzdem einen weiteren Lead anlegen?"
+        },
+        "cameraPreview": "Kameravorschau",
+        "cameraStarting": "Kamera wird gestartet…",
+        "frameHint": "Karte in den Rahmen legen",
+        "capture": "Foto aufnehmen",
+        "retake": "Neu aufnehmen",
+        "camera": {
+          "retry": "Erneut versuchen",
+          "permissionTitle": "Kamerazugriff verweigert",
+          "permission": "Erlauben Sie den Kamerazugriff für diese Seite in den Browsereinstellungen und versuchen Sie es erneut. Sie können das Formular auch manuell ausfüllen.",
+          "noCameraTitle": "Keine Kamera gefunden",
+          "noCamera": "Auf diesem Gerät ist keine Kamera verfügbar. Füllen Sie das Formular manuell aus.",
+          "insecureTitle": "Sichere Verbindung erforderlich",
+          "insecure": "Die Kamera funktioniert nur über HTTPS. Öffnen Sie Projectum über die https://-Adresse.",
+          "busyTitle": "Kamera belegt",
+          "busy": "Die Kamera wird von einer anderen App verwendet. Schließen Sie diese und versuchen Sie es erneut.",
+          "unavailableTitle": "Kamera nicht verfügbar",
+          "unavailable": "Die Kamera konnte nicht gestartet werden. Erneut versuchen oder das Formular manuell ausfüllen."
+        }
+      },
       "searchPlaceholder": "Kontakte suchen…",
       "totalLeads": "Leads insgesamt"
     },

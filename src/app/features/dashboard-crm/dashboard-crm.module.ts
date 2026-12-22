@@ -22,11 +22,13 @@ import { CrmDatePipe } from './shared/crm-date.pipe';
 import { SalesDashboardComponent } from './pages/sales-dashboard/sales-dashboard.component';
 import { CustomerSuccessDashboardComponent } from './pages/customer-success-dashboard/customer-success-dashboard.component';
 import { CrmArchivedOpportunitiesPageComponent } from './pages/crm-archived-opportunities-page/crm-archived-opportunities-page.component';
+import { CrmBusinessCardScannerComponent } from './business-card/crm-business-card-scanner.component';
 
 @NgModule({
   declarations: [CrmLayoutComponent, CrmDashboardPageComponent, CrmLeadsPageComponent, CrmLeadDetailPageComponent,
     CrmAccountsPageComponent, CrmAccountDetailPageComponent, CrmOpportunitiesPageComponent,
-    CrmOpportunityDetailPageComponent, CrmManagerViewPageComponent, CrmReportsPageComponent, CrmAnalyticsPageComponent, CrmSettingsPageComponent, CrmDatePipe, SalesDashboardComponent, CustomerSuccessDashboardComponent, CrmArchivedOpportunitiesPageComponent],
+    CrmOpportunityDetailPageComponent, CrmManagerViewPageComponent, CrmReportsPageComponent, CrmAnalyticsPageComponent, CrmSettingsPageComponent, CrmDatePipe, SalesDashboardComponent, CustomerSuccessDashboardComponent, CrmArchivedOpportunitiesPageComponent,
+    CrmBusinessCardScannerComponent],
   imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, DashboardCrmRoutingModule, TranslateModule, AppNavButtonsComponent, ProfileMenuComponent]
 })
 export class DashboardCrmModule {}

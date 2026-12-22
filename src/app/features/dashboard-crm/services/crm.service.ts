@@ -9,6 +9,7 @@ import { CrmPipelineStage } from '../models/crm-pipeline-stage.model';
 import { CrmLead } from '../models/crm-lead.model';
 import { CrmOpportunity } from '../models/crm-opportunity.model';
 import { CrmAccount } from '../models/crm-account.model';
+import { CrmBusinessCardMatch, CrmBusinessCardSaveResult, CrmCardAccountDraft } from '../models/crm-business-card.model';
 import { CrmActivity } from '../models/crm-activity.model';
 import { CrmAnalytics } from '../models/crm-analytics.model';
 import { CrmManagerTeamMember, CrmManagerView, CrmOpportunityAttachment, CrmOpportunityHistory,
@@ -105,6 +106,16 @@ sendOpportunityNotification(orgId: number, dto: {
   getLeadActivities(orgId: number, id: number): Observable<CrmActivity[]> { return this.http.get<CrmActivity[]>(`${this.url(orgId)}/leads/${id}/activities`); }
   addLeadActivity(orgId: number, id: number, description: string): Observable<CrmActivity> { return this.http.post<CrmActivity>(`${this.url(orgId)}/leads/${id}/activities`, { description }); }
   createLead(orgId: number, dto: CrmLead): Observable<CrmLead> { return this.http.post<CrmLead>(`${this.url(orgId)}/leads`, dto); }
+  /** Business card scanner: existing accounts matching the card, and leads already using its e-mail. */
+  matchBusinessCard(orgId: number, query: { company?: string; website?: string; email?: string }): Observable<CrmBusinessCardMatch> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) if (value && value.trim()) params = params.set(key, value.trim());
+    return this.http.get<CrmBusinessCardMatch>(`${this.url(orgId)}/business-card/match`, { params });
+  }
+  /** Creates the lead and, when no account is selected, reuses or creates its account in the same transaction. */
+  createLeadFromBusinessCard(orgId: number, lead: CrmLead, account: CrmCardAccountDraft | null): Observable<CrmBusinessCardSaveResult> {
+    return this.http.post<CrmBusinessCardSaveResult>(`${this.url(orgId)}/business-card/leads`, { lead, account });
+  }
   updateLead(orgId: number, id: number, dto: CrmLead): Observable<CrmLead> { return this.http.put<CrmLead>(`${this.url(orgId)}/leads/${id}`, dto); }
   deleteLead(orgId: number, id: number): Observable<void> { return this.http.delete<void>(`${this.url(orgId)}/leads/${id}`); }
   convertLead(orgId: number, leadId: number, stageId: number | null): Observable<CrmOpportunity> {

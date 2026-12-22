@@ -17,6 +17,8 @@ import { CrmI18nService } from '../../services/crm-i18n.service';
   styleUrls: ['./crm-lead-detail-page.component.scss']
 })
 export class CrmLeadDetailPageComponent implements OnInit {
+  /** Confirmation after creating the lead (passed by the leads page through the navigation state). */
+  createdNotice = readCreatedNotice();
   orgId = this.crm.getOrgIdFromToken();
   id = Number(this.route.snapshot.paramMap.get('id'));
   
@@ -52,6 +54,7 @@ export class CrmLeadDetailPageComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    if (this.createdNotice) setTimeout(() => this.createdNotice = null, 6000);
     this.load();
   }
 
@@ -181,4 +184,12 @@ export class CrmLeadDetailPageComponent implements OnInit {
   initials(): string {
     return (this.lead?.fullName || '?').split(/\s+/).slice(0, 2).map(v => v[0]).join('').toUpperCase();
   }
+}
+
+function readCreatedNotice(): 'complete' | 'incomplete' | null {
+  const value = history.state?.leadCreated;
+  if (value !== 'complete' && value !== 'incomplete') return null;
+  // shown once: a reload or a later visit of this page does not repeat it
+  history.replaceState({ ...history.state, leadCreated: null }, '');
+  return value;
 }

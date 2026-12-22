@@ -40,3 +40,7 @@
   background: color-mix(in srgb, var(--pm-text) 12%, transparent);
   margin: 0 2px;
 }
+/* Tablet: the filter/export row of the detailed reports wraps under the title instead of overflowing. */
+@media (max-width: 1200px) {
+  .report-filters { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+}

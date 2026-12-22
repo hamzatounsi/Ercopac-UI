@@ -313,11 +313,14 @@
       "workspaces": "Çalışma alanları"
     },
     "layout": {
+      "menu": "Menü",
       "organisation": "Kuruluş",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "CRM kayıtlarında ara"
     },
     "leadDetail": {
+      "created": "Potansiyel müşteri oluşturuldu.",
+      "createdIncomplete": "Potansiyel müşteri oluşturuldu. Bazı bilgiler eksik: fırsat bulduğunuzda tamamlayın.",
       "activityPlaceholder": "Etkinliği açıklayın…",
       "activityTitle": "Etkinlik",
       "additionalInfoTitle": "Ek bilgiler",
@@ -440,6 +443,65 @@
         "unassigned": "Atanmamış"
       },
       "pageTitle": "Potansiyel müşteriler",
+      "scan": {
+        "button": "Kartvizit tara",
+        "scanning": "Kart okunuyor… %{{progress}}",
+        "loadingEngine": "Metin tanıma motoru yükleniyor…",
+        "previewAlt": "Kartvizit önizlemesi",
+        "privacy": "Görsel bu cihazda okunur. Asla yüklenmez veya saklanmaz.",
+        "done": "Karttan {{count}} alan dolduruldu. Kaydetmeden önce kontrol edin.",
+        "lowQuality": "Bazı metinler yanlış okunmuş olabilir (bulanık veya düşük kontrastlı görsel).",
+        "reviewWarning": "Her alanı kontrol edin: kart zor okundu.",
+        "firstName": "Ad",
+        "lastName": "Soyad",
+        "error": {
+          "failed": "Kart okunamadı. Tekrar deneyin veya formu elle doldurun.",
+          "unreadable": "Hiç metin tanınmadı. Daha net ve iyi aydınlatılmış bir fotoğraf deneyin veya formu elle doldurun.",
+          "nothingUsable": "Kullanılabilir bilgi okunamadı. En az bir ad, şirket, e-posta adresi veya telefon numarası girin."
+        },
+        "account": {
+          "searching": "Mevcut bir hesap aranıyor…",
+          "found": "Mevcut hesap bulundu: {{name}}. Lead bu hesaba bağlanacak.",
+          "multiple": "Birden fazla hesap eşleşebilir. Doğru olanı seçin:",
+          "createNew": "Hiçbiri, yeni hesap oluştur",
+          "newOption": "Yeni hesap (karttan)",
+          "willCreate": "Eşleşen mevcut hesap yok. Lead kaydedildiğinde \"{{name}}\" adlı yeni bir hesap oluşturulacak.",
+          "none": "Şirket okunamadı: potansiyel müşteri hesapsız kaydedilecek. Daha sonra bir hesaba bağlayabilirsiniz.",
+          "newTitle": "Yeni hesap",
+          "company": "Şirket adı",
+          "website": "Web sitesi",
+          "address": "Adres",
+          "postalCode": "Posta kodu",
+          "city": "Şehir",
+          "country": "Ülke",
+          "matchName": "aynı ad",
+          "matchDomain": "aynı web alan adı",
+          "matchSimilar": "benzer ad",
+          "error": "Mevcut hesaplar kontrol edilemedi. Yine de elle bir hesap seçebilirsiniz."
+        },
+        "duplicate": {
+          "warning": "Bu e-posta adresine sahip bir lead zaten var: {{names}}.",
+          "confirm": "{{email}} e-posta adresine sahip bir lead zaten var ({{names}}). Yine de yeni bir lead oluşturulsun mu?"
+        },
+        "cameraPreview": "Kamera önizlemesi",
+        "cameraStarting": "Kamera başlatılıyor…",
+        "frameHint": "Kartı çerçevenin içine yerleştirin",
+        "capture": "Fotoğraf çek",
+        "retake": "Yeniden çek",
+        "camera": {
+          "retry": "Tekrar dene",
+          "permissionTitle": "Kamera erişimi reddedildi",
+          "permission": "Tarayıcı ayarlarından bu site için kamera erişimine izin verin ve tekrar deneyin. Formu elle de doldurabilirsiniz.",
+          "noCameraTitle": "Kamera bulunamadı",
+          "noCamera": "Bu cihazda kullanılabilir kamera yok. Formu elle doldurun.",
+          "insecureTitle": "Güvenli bağlantı gerekli",
+          "insecure": "Kamera yalnızca HTTPS üzerinden çalışır. Projectum'u https:// adresiyle açın.",
+          "busyTitle": "Kamera meşgul",
+          "busy": "Kamera başka bir uygulama tarafından kullanılıyor. Uygulamayı kapatıp tekrar deneyin.",
+          "unavailableTitle": "Kamera kullanılamıyor",
+          "unavailable": "Kamera başlatılamadı. Tekrar deneyin veya formu elle doldurun."
+        }
+      },
       "searchPlaceholder": "Kişilerde ara…",
       "totalLeads": "toplam potansiyel müşteri"
     },
