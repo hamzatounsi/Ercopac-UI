@@ -313,6 +313,7 @@
       "workspaces": "工作区"
     },
     "layout": {
+      "menu": "菜单",
       "organisation": "组织",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "搜索 CRM 记录"
@@ -440,6 +441,63 @@
         "unassigned": "未分配"
       },
       "pageTitle": "潜在客户",
+      "scan": {
+        "button": "扫描名片",
+        "scanning": "正在识别名片… {{progress}}%",
+        "loadingEngine": "正在加载文字识别引擎…",
+        "previewAlt": "名片预览",
+        "privacy": "图片仅在本设备上识别，绝不会上传或保存。",
+        "done": "已从名片填写 {{count}} 个字段。保存前请检查。",
+        "lowQuality": "部分文字可能识别有误（图片模糊或对比度低）。",
+        "reviewWarning": "请检查每个字段：名片较难识别。",
+        "firstName": "名 *",
+        "lastName": "姓",
+        "error": {
+          "failed": "无法识别名片。请重试或手动填写表单。",
+          "unreadable": "未识别到文字。请尝试更清晰、光线更好的照片，或手动填写表单。"
+        },
+        "account": {
+          "searching": "正在查找现有客户…",
+          "found": "已找到现有客户：{{name}}。潜在客户将关联到该客户。",
+          "multiple": "可能有多个客户匹配。请选择正确的客户：",
+          "createNew": "都不是，新建客户",
+          "newOption": "新客户（来自名片）",
+          "willCreate": "没有匹配的现有客户。保存潜在客户时将新建客户“{{name}}”。",
+          "newTitle": "新客户",
+          "company": "公司名称 *",
+          "website": "网站",
+          "address": "地址",
+          "postalCode": "邮政编码",
+          "city": "城市",
+          "country": "国家",
+          "matchName": "名称相同",
+          "matchDomain": "网站域名相同",
+          "matchSimilar": "名称相似",
+          "error": "无法检查现有客户。您仍可手动选择客户。"
+        },
+        "duplicate": {
+          "warning": "已存在使用此邮箱的潜在客户：{{names}}。",
+          "confirm": "已存在邮箱为 {{email}} 的潜在客户（{{names}}）。仍要创建新的潜在客户吗？"
+        },
+        "cameraPreview": "相机预览",
+        "cameraStarting": "正在启动相机…",
+        "frameHint": "请将名片放入框内",
+        "capture": "拍照",
+        "retake": "重新拍照",
+        "camera": {
+          "retry": "重试",
+          "permissionTitle": "相机访问被拒绝",
+          "permission": "请在浏览器设置中允许本网站使用相机，然后重试。您也可以手动填写表单。",
+          "noCameraTitle": "未找到相机",
+          "noCamera": "此设备没有可用的相机。请手动填写表单。",
+          "insecureTitle": "需要安全连接",
+          "insecure": "相机仅在 HTTPS 下可用。请通过 https:// 地址打开 Projectum。",
+          "busyTitle": "相机被占用",
+          "busy": "相机正被其他应用使用。请关闭该应用后重试。",
+          "unavailableTitle": "相机不可用",
+          "unavailable": "无法启动相机。请重试或手动填写表单。"
+        }
+      },
       "searchPlaceholder": "搜索联系人…",
       "totalLeads": "个潜在客户"
     },
@@ -5022,6 +5080,124 @@
       "loadError": "无法加载客户。",
       "inactive": "已停用",
       "clear": "清除客户"
+    }
+  },
+  "fourD": {
+    "ganttButton": "3D 计划",
+    "openFromGantt": "打开 4D 计划工作区：将 3D 模型组件关联到这些任务",
+    "title": "4D 计划",
+    "project": "项目",
+    "backToSchedule": "返回进度计划",
+    "components": "{{count}} 个组件",
+    "archived": "已归档 {{count}} 个",
+    "refreshSchedule": "刷新进度计划",
+    "refreshScheduleHint": "从甘特图重新加载计划日期",
+    "deleteVersion": "删除版本",
+    "uploadModel": "上传 3D 模型",
+    "replaceModel": "替换模型",
+    "assembly": "装配",
+    "collapseAll": "全部折叠",
+    "searchComponents": "搜索组件",
+    "filter": {
+      "all": "全部",
+      "assigned": "已分配",
+      "unassigned": "未分配"
+    },
+    "show": "显示",
+    "hide": "隐藏",
+    "noMatch": "没有匹配的组件。",
+    "truncated": "仅列出前 {{count}} 个结果。",
+    "linkedSummary": "{{total}} 个零件中有 {{assigned}} 个已关联任务",
+    "modeModel": "模型",
+    "modeTimelapse": "延时动画",
+    "fit": "适应视图（选中项或模型）",
+    "viewIso": "等轴测视图",
+    "viewTop": "俯视图",
+    "viewFront": "前视图",
+    "hideSelection": "隐藏选中项",
+    "isolate": "隔离选中项",
+    "showAll": "全部显示",
+    "colorByAssignment": "按分配着色",
+    "fullscreen": "全屏",
+    "legend": {
+      "inProgress": "进行中",
+      "installed": "已安装",
+      "notStarted": "未开始（隐藏）",
+      "unassigned": "未关联",
+      "linked": "已关联任务",
+      "selected": "已选中",
+      "taskComponents": "任务组件"
+    },
+    "plannedSimulation": "计划模拟",
+    "stats": "{{occurrences}} 个实例 · {{parts}} 个唯一零件 · {{triangles}} 个三角形",
+    "progress": {
+      "loading": "正在加载 4D 计划…",
+      "download": "正在下载模型…",
+      "upload": "正在上传模型…",
+      "parse": "正在读取装配结构…",
+      "mesh": "正在为零件生成网格 {{done}} / {{total}}…",
+      "build": "正在构建 3D 场景…",
+      "hint": "文件在浏览器中处理，页面仍可使用。"
+    },
+    "empty": {
+      "title": "尚无 3D 模型",
+      "text": "上传不超过 {{max}} MB 的 STEP（.stp、.step）或 GLB 模型，然后将其组件关联到甘特图任务。"
+    },
+    "error": {
+      "title": "无法打开 3D 模型",
+      "extension": "仅接受以下文件类型：{{list}}。",
+      "size": "文件为空或超过 {{max}} MB。",
+      "network": "无法连接服务器。",
+      "forbidden": "您无权执行此操作。",
+      "generic": "出现错误，请重试。"
+    },
+    "selection": "选择",
+    "clear": "清除",
+    "selectionHint": "在 3D 视图中单击零件或在树中单击一行。Ctrl+单击可添加到选择。",
+    "selectedCount": "已选 {{count}} 个",
+    "selectedParts": "{{count}} 个零件",
+    "selectParent": "选择父级装配",
+    "linkToTask": "关联到甘特图任务",
+    "searchTasks": "搜索任务",
+    "ganttTask": "甘特图任务",
+    "assign": "分配",
+    "unassign": "移除关联",
+    "assignHint": "装配上的关联适用于其所有零件，除非某个零件有自己的关联。",
+    "linkedTasks": "已关联任务",
+    "noLinkedTasks": "尚无组件关联到任务。",
+    "parts": "{{count}} 个零件",
+    "selectLinked": "选择已关联组件",
+    "linkedComponents": "已关联组件",
+    "inheritedOnly": "仅有继承的关联（通过父级装配）。",
+    "play": "播放",
+    "pause": "暂停",
+    "restart": "重新开始",
+    "today": "今天",
+    "speed": "速度",
+    "speedOption": {
+      "1": "1 天 / 秒",
+      "7": "1 周 / 秒",
+      "14": "2 周 / 秒",
+      "30": "1 个月 / 秒"
+    },
+    "timelineIdle": "按播放或拖动滑块以开始延时动画",
+    "timeline": "施工时间线",
+    "timelineEmpty": "将组件关联到有计划日期的任务以生成延时动画。",
+    "plannedProgress": "计划（模拟）",
+    "plannedHint": "按甘特图计划日期，在此日期已安装的已关联零件比例。这是模拟，不是记录的进度。",
+    "recordedProgress": "已记录（甘特图）",
+    "recordedHint": "甘特图中为已关联任务录入的完成百分比，按零件数加权。实际记录的进度，与时间线日期无关。",
+    "showUnassigned": "显示未关联零件",
+    "activeTasks": "进行中的任务",
+    "notice": {
+      "assigned": "已将 {{count}} 个组件关联到 {{task}}。",
+      "unassigned": "已移除 {{count}} 个关联。",
+      "carriedOver": "已从上一版本沿用 {{carried}} 个关联，{{dropped}} 个无法匹配。",
+      "scheduleRefreshed": "已从甘特图重新加载计划日期。"
+    },
+    "confirm": {
+      "replace": "上传模型的新版本？关联将转移到装配中相同位置的组件；当前版本将被归档。",
+      "delete": "删除模型版本 {{version}} 及其关联？如有上一版本，将重新启用。"
     }
   }
 }

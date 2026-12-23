@@ -23,6 +23,7 @@ import { ProjectPerformanceComponent } from './pages/project-performance/project
 import { ProjectHealthComponent } from './pages/project-health/project-health.component';
 import { ProjectTrackerComponent } from './pages/project-tracker/project-tracker.component';
 import { TrackerEntryComponent } from './pages/tracker-entry/tracker-entry.component';
+import { fourDFeatureGuard } from '../four-d-planning/four-d-feature.guard';
 const projectumAccessRoles = [
   'ROLE_PLATFORM_OWNER',
   'ROLE_PROJECT_MANAGER',
@@ -97,6 +98,14 @@ const routes: Routes = [
         component: GmProjectSchedulePageComponent,
         canActivate: [RoleGuard],
         data: { roles: projectumAccessRoles }
+      },
+      {
+        // 4D Planning (demo feature, PROJECTUM_4D_PLANNING_ENABLED): lazy bundle, matched only when enabled
+        path: 'projects/:id/4d-planning',
+        canMatch: [fourDFeatureGuard],
+        canActivate: [RoleGuard],
+        data: { roles: projectumAccessRoles },
+        loadChildren: () => import('../four-d-planning/four-d-planning.module').then(m => m.FourDPlanningModule)
       },
       {
         path: 'projects/:id/tasks',

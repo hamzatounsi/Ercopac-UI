@@ -11,6 +11,11 @@
       <button type="button" class="mode-btn" [class.active]="activeMode === 'baseline'" (click)="setMode('baseline')">{{ 'gm.schedule.baseline' | translate }}</button>
       <button type="button" class="mode-btn" [class.active]="activeMode === 'actual'" (click)="setMode('actual')">{{ 'gm.schedule.actual' | translate }}</button>
     </div>
+    <button projectumHeaderActions type="button" class="export-header-btn" *ngIf="fourDEnabled$ | async"
+            [routerLink]="['/gm/projects', projectId, '4d-planning']" [title]="'fourD.openFromGantt' | translate">
+      <span class="material-symbols-outlined">view_in_ar</span>
+      <span>{{ 'fourD.ganttButton' | translate }}</span>
+    </button>
     <button projectumHeaderActions type="button" class="icon-header-btn" [title]="'gm.schedule.settings' | translate" (click)="toggleSettings()">
       <span class="material-symbols-outlined">settings</span>
     </button>

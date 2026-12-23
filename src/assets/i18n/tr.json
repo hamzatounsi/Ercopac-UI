@@ -313,6 +313,7 @@
       "workspaces": "Çalışma alanları"
     },
     "layout": {
+      "menu": "Menü",
       "organisation": "Kuruluş",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "CRM kayıtlarında ara"
@@ -440,6 +441,63 @@
         "unassigned": "Atanmamış"
       },
       "pageTitle": "Potansiyel müşteriler",
+      "scan": {
+        "button": "Kartvizit tara",
+        "scanning": "Kart okunuyor… %{{progress}}",
+        "loadingEngine": "Metin tanıma motoru yükleniyor…",
+        "previewAlt": "Kartvizit önizlemesi",
+        "privacy": "Görsel bu cihazda okunur. Asla yüklenmez veya saklanmaz.",
+        "done": "Karttan {{count}} alan dolduruldu. Kaydetmeden önce kontrol edin.",
+        "lowQuality": "Bazı metinler yanlış okunmuş olabilir (bulanık veya düşük kontrastlı görsel).",
+        "reviewWarning": "Her alanı kontrol edin: kart zor okundu.",
+        "firstName": "Ad *",
+        "lastName": "Soyad",
+        "error": {
+          "failed": "Kart okunamadı. Tekrar deneyin veya formu elle doldurun.",
+          "unreadable": "Hiç metin tanınmadı. Daha net ve iyi aydınlatılmış bir fotoğraf deneyin veya formu elle doldurun."
+        },
+        "account": {
+          "searching": "Mevcut bir hesap aranıyor…",
+          "found": "Mevcut hesap bulundu: {{name}}. Lead bu hesaba bağlanacak.",
+          "multiple": "Birden fazla hesap eşleşebilir. Doğru olanı seçin:",
+          "createNew": "Hiçbiri, yeni hesap oluştur",
+          "newOption": "Yeni hesap (karttan)",
+          "willCreate": "Eşleşen mevcut hesap yok. Lead kaydedildiğinde \"{{name}}\" adlı yeni bir hesap oluşturulacak.",
+          "newTitle": "Yeni hesap",
+          "company": "Şirket adı *",
+          "website": "Web sitesi",
+          "address": "Adres",
+          "postalCode": "Posta kodu",
+          "city": "Şehir",
+          "country": "Ülke",
+          "matchName": "aynı ad",
+          "matchDomain": "aynı web alan adı",
+          "matchSimilar": "benzer ad",
+          "error": "Mevcut hesaplar kontrol edilemedi. Yine de elle bir hesap seçebilirsiniz."
+        },
+        "duplicate": {
+          "warning": "Bu e-posta adresine sahip bir lead zaten var: {{names}}.",
+          "confirm": "{{email}} e-posta adresine sahip bir lead zaten var ({{names}}). Yine de yeni bir lead oluşturulsun mu?"
+        },
+        "cameraPreview": "Kamera önizlemesi",
+        "cameraStarting": "Kamera başlatılıyor…",
+        "frameHint": "Kartı çerçevenin içine yerleştirin",
+        "capture": "Fotoğraf çek",
+        "retake": "Yeniden çek",
+        "camera": {
+          "retry": "Tekrar dene",
+          "permissionTitle": "Kamera erişimi reddedildi",
+          "permission": "Tarayıcı ayarlarından bu site için kamera erişimine izin verin ve tekrar deneyin. Formu elle de doldurabilirsiniz.",
+          "noCameraTitle": "Kamera bulunamadı",
+          "noCamera": "Bu cihazda kullanılabilir kamera yok. Formu elle doldurun.",
+          "insecureTitle": "Güvenli bağlantı gerekli",
+          "insecure": "Kamera yalnızca HTTPS üzerinden çalışır. Projectum'u https:// adresiyle açın.",
+          "busyTitle": "Kamera meşgul",
+          "busy": "Kamera başka bir uygulama tarafından kullanılıyor. Uygulamayı kapatıp tekrar deneyin.",
+          "unavailableTitle": "Kamera kullanılamıyor",
+          "unavailable": "Kamera başlatılamadı. Tekrar deneyin veya formu elle doldurun."
+        }
+      },
       "searchPlaceholder": "Kişilerde ara…",
       "totalLeads": "toplam potansiyel müşteri"
     },
@@ -5022,6 +5080,124 @@
       "loadError": "Müşteriler yüklenemedi.",
       "inactive": "Pasif",
       "clear": "Müşteriyi temizle"
+    }
+  },
+  "fourD": {
+    "ganttButton": "3D Planlama",
+    "openFromGantt": "4D Planlama alanını aç: 3D model bileşenlerini bu görevlere bağla",
+    "title": "4D Planlama",
+    "project": "Proje",
+    "backToSchedule": "Programa dön",
+    "components": "{{count}} bileşen",
+    "archived": "{{count}} arşivlendi",
+    "refreshSchedule": "Programı yenile",
+    "refreshScheduleHint": "Planlanan tarihleri Gantt'tan yeniden yükle",
+    "deleteVersion": "Sürümü sil",
+    "uploadModel": "3D model yükle",
+    "replaceModel": "Modeli değiştir",
+    "assembly": "Montaj",
+    "collapseAll": "Tümünü daralt",
+    "searchComponents": "Bileşen ara",
+    "filter": {
+      "all": "Tümü",
+      "assigned": "Atanmış",
+      "unassigned": "Atanmamış"
+    },
+    "show": "Göster",
+    "hide": "Gizle",
+    "noMatch": "Eşleşen bileşen yok.",
+    "truncated": "Yalnızca ilk {{count}} sonuç listelenir.",
+    "linkedSummary": "{{total}} parçadan {{assigned}} tanesi bir göreve bağlı",
+    "modeModel": "Model",
+    "modeTimelapse": "Hızlandırılmış",
+    "fit": "Sığdır (seçim veya model)",
+    "viewIso": "İzometrik görünüm",
+    "viewTop": "Üstten görünüm",
+    "viewFront": "Önden görünüm",
+    "hideSelection": "Seçimi gizle",
+    "isolate": "Seçimi yalıt",
+    "showAll": "Tümünü göster",
+    "colorByAssignment": "Atamaya göre renk",
+    "fullscreen": "Tam ekran",
+    "legend": {
+      "inProgress": "Devam ediyor",
+      "installed": "Monte edildi",
+      "notStarted": "Başlamadı (gizli)",
+      "unassigned": "Bağlı değil",
+      "linked": "Bir göreve bağlı",
+      "selected": "Seçili",
+      "taskComponents": "Görevin bileşenleri"
+    },
+    "plannedSimulation": "Planlanan simülasyon",
+    "stats": "{{occurrences}} örnek · {{parts}} benzersiz parça · {{triangles}} üçgen",
+    "progress": {
+      "loading": "4D Planlama yükleniyor…",
+      "download": "Model indiriliyor…",
+      "upload": "Model yükleniyor…",
+      "parse": "Montaj yapısı okunuyor…",
+      "mesh": "Parçalar ağlanıyor {{done}} / {{total}}…",
+      "build": "3D sahne oluşturuluyor…",
+      "hint": "Dosya tarayıcınızda işlenir; sayfa kullanılabilir kalır."
+    },
+    "empty": {
+      "title": "Henüz 3D model yok",
+      "text": "En fazla {{max}} MB'lık bir STEP (.stp, .step) veya GLB modeli yükleyin, ardından bileşenlerini Gantt görevlerine bağlayın."
+    },
+    "error": {
+      "title": "3D model açılamadı",
+      "extension": "Yalnızca şu dosya türleri kabul edilir: {{list}}.",
+      "size": "Dosya boş veya {{max}} MB'tan büyük.",
+      "network": "Sunucuya ulaşılamadı.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Bir sorun oluştu. Lütfen tekrar deneyin."
+    },
+    "selection": "Seçim",
+    "clear": "Temizle",
+    "selectionHint": "3D görünümde bir parçaya veya ağaçta bir satıra tıklayın. Ctrl+tıklama seçime ekler.",
+    "selectedCount": "{{count}} seçili",
+    "selectedParts": "{{count}} parça",
+    "selectParent": "Üst montajı seç",
+    "linkToTask": "Bir Gantt görevine bağla",
+    "searchTasks": "Görev ara",
+    "ganttTask": "Gantt görevi",
+    "assign": "Ata",
+    "unassign": "Bağlantıyı kaldır",
+    "assignHint": "Bir montaja verilen bağlantı, kendi bağlantısı olmayan tüm parçalarına uygulanır.",
+    "linkedTasks": "Bağlı görevler",
+    "noLinkedTasks": "Henüz hiçbir bileşen bir göreve bağlı değil.",
+    "parts": "{{count}} parça",
+    "selectLinked": "Bağlı bileşenleri seç",
+    "linkedComponents": "Bağlı bileşenler",
+    "inheritedOnly": "Yalnızca devralınan bağlantılar (üst montaj üzerinden).",
+    "play": "Oynat",
+    "pause": "Duraklat",
+    "restart": "Yeniden başlat",
+    "today": "Bugün",
+    "speed": "Hız",
+    "speedOption": {
+      "1": "1 gün / sn",
+      "7": "1 hafta / sn",
+      "14": "2 hafta / sn",
+      "30": "1 ay / sn"
+    },
+    "timelineIdle": "Hızlandırılmış gösterimi başlatmak için oynat'a basın veya kaydırıcıyı hareket ettirin",
+    "timeline": "İnşaat zaman çizelgesi",
+    "timelineEmpty": "Hızlandırılmış gösterim için bileşenleri planlanan tarihleri olan görevlere bağlayın.",
+    "plannedProgress": "Planlanan (simülasyon)",
+    "plannedHint": "Planlanan Gantt tarihlerine göre bu tarihte monte edilmiş bağlı parçaların oranı. Bir simülasyondur, kaydedilen ilerleme değildir.",
+    "recordedProgress": "Kaydedilen (Gantt)",
+    "recordedHint": "Bağlı görevler için Gantt'ta girilen tamamlanma yüzdesi, parçalarına göre ağırlıklı. Zaman çizelgesi tarihinden bağımsız, gerçek kaydedilen ilerleme.",
+    "showUnassigned": "Bağlı olmayan parçaları göster",
+    "activeTasks": "Etkin görevler",
+    "notice": {
+      "assigned": "{{count}} bileşen {{task}} görevine bağlandı.",
+      "unassigned": "{{count}} bağlantı kaldırıldı.",
+      "carriedOver": "{{carried}} bağlantı önceki sürümden aktarıldı, {{dropped}} eşleşmedi.",
+      "scheduleRefreshed": "Planlanan tarihler Gantt'tan yeniden yüklendi."
+    },
+    "confirm": {
+      "replace": "Modelin yeni bir sürümü yüklensin mi? Bağlantılar montajda aynı konumdaki bileşenlere aktarılır; mevcut sürüm arşivlenir.",
+      "delete": "Modelin {{version}} sürümü ve bağlantıları silinsin mi? Varsa önceki sürüm yeniden etkin olur."
     }
   }
 }

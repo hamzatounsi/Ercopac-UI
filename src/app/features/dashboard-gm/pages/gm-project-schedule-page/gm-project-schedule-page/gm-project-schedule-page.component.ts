@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  inject,
     NgZone,
   OnInit,
   OnDestroy,
@@ -37,6 +38,7 @@ import { GmDashboardService } from '../../../services/gm-dashboard.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ResourceConfigService } from '../../../services/resource-config.service';
 import * as XLSX from 'xlsx';
+import { FourDConfigService } from 'src/app/features/four-d-planning/four-d-config.service';
 import { assertSpreadsheetFile, assertSpreadsheetRowLimit, assertValidWorkbook } from 'src/app/core/utils/spreadsheet-import.utils';
 
 export interface TimelineDay {
@@ -322,6 +324,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   private scheduleLoadInFlight = false;
   private readonly destroy$ = new Subject<void>();
   isMyCsSchedule = false;
+  /** "3D Planning" button: only when the 4D Planning switch is on (backend PROJECTUM_4D_PLANNING_ENABLED). */
+  readonly fourDEnabled$ = inject(FourDConfigService).enabled$;
 
   constructor(
     private route: ActivatedRoute,

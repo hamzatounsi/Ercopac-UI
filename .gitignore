@@ -42,3 +42,12 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# 4D Planning: uploaded client CAD files and generated model binaries are never committed
+uploads/cad-models/
+*.stp
+*.STP
+*.step
+*.STEP
+*.glb
+*.GLB

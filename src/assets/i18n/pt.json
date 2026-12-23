@@ -313,6 +313,7 @@
       "workspaces": "Espaços de trabalho"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organização",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "Pesquisar registros do CRM"
@@ -440,6 +441,63 @@
         "unassigned": "Não atribuído"
       },
       "pageTitle": "Leads",
+      "scan": {
+        "button": "Digitalizar cartão de visita",
+        "scanning": "A ler o cartão… {{progress}}%",
+        "loadingEngine": "A carregar o motor de reconhecimento de texto…",
+        "previewAlt": "Pré-visualização do cartão de visita",
+        "privacy": "A imagem é lida neste dispositivo. Nunca é enviada nem guardada.",
+        "done": "{{count}} campos preenchidos a partir do cartão. Reveja-os antes de guardar.",
+        "lowQuality": "Algum texto pode ter sido mal lido (imagem desfocada ou com pouco contraste).",
+        "reviewWarning": "Verifique cada campo: o cartão era difícil de ler.",
+        "firstName": "Nome próprio *",
+        "lastName": "Apelido",
+        "error": {
+          "failed": "Não foi possível ler o cartão. Tente novamente ou preencha o formulário manualmente.",
+          "unreadable": "Nenhum texto reconhecido. Tente uma foto mais nítida e bem iluminada, ou preencha o formulário manualmente."
+        },
+        "account": {
+          "searching": "A procurar uma conta existente…",
+          "found": "Conta existente encontrada: {{name}}. O lead será associado a ela.",
+          "multiple": "Várias contas podem corresponder. Selecione a correta:",
+          "createNew": "Nenhuma destas, criar uma nova conta",
+          "newOption": "Nova conta (a partir do cartão)",
+          "willCreate": "Nenhuma conta existente corresponde. Será criada uma nova conta \"{{name}}\" ao guardar o lead.",
+          "newTitle": "Nova conta",
+          "company": "Nome da empresa *",
+          "website": "Website",
+          "address": "Morada",
+          "postalCode": "Código postal",
+          "city": "Cidade",
+          "country": "País",
+          "matchName": "mesmo nome",
+          "matchDomain": "mesmo domínio web",
+          "matchSimilar": "nome semelhante",
+          "error": "Não foi possível verificar as contas existentes. Pode ainda selecionar uma conta manualmente."
+        },
+        "duplicate": {
+          "warning": "Já existe um lead com este endereço de e-mail: {{names}}.",
+          "confirm": "Já existe um lead com o endereço de e-mail {{email}} ({{names}}). Criar outro lead mesmo assim?"
+        },
+        "cameraPreview": "Pré-visualização da câmara",
+        "cameraStarting": "A iniciar a câmara…",
+        "frameHint": "Coloque o cartão dentro da moldura",
+        "capture": "Tirar foto",
+        "retake": "Tirar de novo",
+        "camera": {
+          "retry": "Tentar novamente",
+          "permissionTitle": "Acesso à câmara negado",
+          "permission": "Permita o acesso à câmara para este site nas definições do navegador e tente novamente. Também pode preencher o formulário manualmente.",
+          "noCameraTitle": "Nenhuma câmara encontrada",
+          "noCamera": "Não há nenhuma câmara disponível neste dispositivo. Preencha o formulário manualmente.",
+          "insecureTitle": "Ligação segura necessária",
+          "insecure": "A câmara só funciona através de HTTPS. Abra o Projectum pelo endereço https://.",
+          "busyTitle": "Câmara ocupada",
+          "busy": "A câmara está a ser usada por outra aplicação. Feche-a e tente novamente.",
+          "unavailableTitle": "Câmara indisponível",
+          "unavailable": "Não foi possível iniciar a câmara. Tente novamente ou preencha o formulário manualmente."
+        }
+      },
       "searchPlaceholder": "Pesquisar contatos…",
       "totalLeads": "leads no total"
     },
@@ -5022,6 +5080,124 @@
       "loadError": "Não foi possível carregar os clientes.",
       "inactive": "Inativo",
       "clear": "Limpar cliente"
+    }
+  },
+  "fourD": {
+    "ganttButton": "Planeamento 3D",
+    "openFromGantt": "Abrir o espaço de Planeamento 4D: ligar componentes do modelo 3D a estas tarefas",
+    "title": "Planeamento 4D",
+    "project": "Projeto",
+    "backToSchedule": "Voltar ao cronograma",
+    "components": "{{count}} componentes",
+    "archived": "{{count}} arquivada(s)",
+    "refreshSchedule": "Atualizar cronograma",
+    "refreshScheduleHint": "Recarregar as datas planeadas do Gantt",
+    "deleteVersion": "Eliminar versão",
+    "uploadModel": "Carregar modelo 3D",
+    "replaceModel": "Substituir modelo",
+    "assembly": "Montagem",
+    "collapseAll": "Recolher tudo",
+    "searchComponents": "Pesquisar componentes",
+    "filter": {
+      "all": "Todos",
+      "assigned": "Atribuídos",
+      "unassigned": "Não atribuídos"
+    },
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "noMatch": "Nenhum componente corresponde.",
+    "truncated": "Apenas os primeiros {{count}} resultados são listados.",
+    "linkedSummary": "{{assigned}} de {{total}} peças ligadas a uma tarefa",
+    "modeModel": "Modelo",
+    "modeTimelapse": "Time-lapse",
+    "fit": "Enquadrar (seleção ou modelo)",
+    "viewIso": "Vista isométrica",
+    "viewTop": "Vista de cima",
+    "viewFront": "Vista frontal",
+    "hideSelection": "Ocultar seleção",
+    "isolate": "Isolar seleção",
+    "showAll": "Mostrar tudo",
+    "colorByAssignment": "Cor por atribuição",
+    "fullscreen": "Ecrã inteiro",
+    "legend": {
+      "inProgress": "Em curso",
+      "installed": "Instalado",
+      "notStarted": "Não iniciado (oculto)",
+      "unassigned": "Não ligado",
+      "linked": "Ligado a uma tarefa",
+      "selected": "Selecionado",
+      "taskComponents": "Componentes da tarefa"
+    },
+    "plannedSimulation": "Simulação planeada",
+    "stats": "{{occurrences}} ocorrências · {{parts}} peças únicas · {{triangles}} triângulos",
+    "progress": {
+      "loading": "A carregar o Planeamento 4D…",
+      "download": "A transferir o modelo…",
+      "upload": "A enviar o modelo…",
+      "parse": "A ler a estrutura da montagem…",
+      "mesh": "A gerar malha das peças {{done}} / {{total}}…",
+      "build": "A construir a cena 3D…",
+      "hint": "O ficheiro é processado no seu navegador; a página continua utilizável."
+    },
+    "empty": {
+      "title": "Ainda sem modelo 3D",
+      "text": "Carregue um modelo STEP (.stp, .step) ou GLB até {{max}} MB e ligue os componentes às tarefas do Gantt."
+    },
+    "error": {
+      "title": "Não foi possível abrir o modelo 3D",
+      "extension": "Apenas estes tipos de ficheiro são aceites: {{list}}.",
+      "size": "O ficheiro está vazio ou excede {{max}} MB.",
+      "network": "Não foi possível contactar o servidor.",
+      "forbidden": "Não tem permissão para esta ação.",
+      "generic": "Ocorreu um erro. Tente novamente."
+    },
+    "selection": "Seleção",
+    "clear": "Limpar",
+    "selectionHint": "Clique numa peça na vista 3D ou numa linha da árvore. Ctrl+clique adiciona à seleção.",
+    "selectedCount": "{{count}} selecionado(s)",
+    "selectedParts": "{{count}} peças",
+    "selectParent": "Selecionar montagem pai",
+    "linkToTask": "Ligar a uma tarefa do Gantt",
+    "searchTasks": "Pesquisar tarefas",
+    "ganttTask": "Tarefa do Gantt",
+    "assign": "Atribuir",
+    "unassign": "Remover ligação",
+    "assignHint": "Uma ligação numa montagem aplica-se a todas as suas peças, salvo se uma peça tiver ligação própria.",
+    "linkedTasks": "Tarefas ligadas",
+    "noLinkedTasks": "Ainda nenhum componente está ligado a uma tarefa.",
+    "parts": "{{count}} peças",
+    "selectLinked": "Selecionar componentes ligados",
+    "linkedComponents": "Componentes ligados",
+    "inheritedOnly": "Apenas ligações herdadas (através de uma montagem pai).",
+    "play": "Reproduzir",
+    "pause": "Pausa",
+    "restart": "Recomeçar",
+    "today": "Hoje",
+    "speed": "Velocidade",
+    "speedOption": {
+      "1": "1 dia / s",
+      "7": "1 semana / s",
+      "14": "2 semanas / s",
+      "30": "1 mês / s"
+    },
+    "timelineIdle": "Prima reproduzir ou mova o cursor para iniciar o time-lapse",
+    "timeline": "Cronologia da construção",
+    "timelineEmpty": "Ligue componentes a tarefas com datas planeadas para criar o time-lapse.",
+    "plannedProgress": "Planeado (simulado)",
+    "plannedHint": "Parte das peças ligadas instaladas nesta data segundo as datas planeadas do Gantt. Uma simulação, não o progresso registado.",
+    "recordedProgress": "Registado (Gantt)",
+    "recordedHint": "% concluída registada no Gantt para as tarefas ligadas, ponderada pelas peças. Progresso real registado, independente da data da cronologia.",
+    "showUnassigned": "Mostrar peças não ligadas",
+    "activeTasks": "Tarefas ativas",
+    "notice": {
+      "assigned": "{{count}} componente(s) ligado(s) a {{task}}.",
+      "unassigned": "{{count}} ligação(ões) removida(s).",
+      "carriedOver": "{{carried}} ligação(ões) transferida(s) da versão anterior, {{dropped}} sem correspondência.",
+      "scheduleRefreshed": "Datas planeadas recarregadas do Gantt."
+    },
+    "confirm": {
+      "replace": "Carregar uma nova versão do modelo? As ligações passam para os componentes na mesma posição da montagem; a versão atual é arquivada.",
+      "delete": "Eliminar a versão {{version}} do modelo e as suas ligações? A versão anterior volta a ficar ativa, se existir."
     }
   }
 }

@@ -313,6 +313,7 @@
       "workspaces": "Werkruimten"
     },
     "layout": {
+      "menu": "Menu",
       "organisation": "Organisatie",
       "projectumCrm": "Projectum CRM",
       "searchCrmRecords": "CRM-records zoeken"
@@ -440,6 +441,63 @@
         "unassigned": "Niet toegewezen"
       },
       "pageTitle": "Leads",
+      "scan": {
+        "button": "Visitekaartje scannen",
+        "scanning": "Kaartje wordt gelezen… {{progress}}%",
+        "loadingEngine": "Tekstherkenning wordt geladen…",
+        "previewAlt": "Voorbeeld van het visitekaartje",
+        "privacy": "De afbeelding wordt op dit apparaat gelezen. Ze wordt nooit geüpload of bewaard.",
+        "done": "{{count}} velden ingevuld vanaf het kaartje. Controleer ze vóór het opslaan.",
+        "lowQuality": "Sommige tekst is mogelijk verkeerd gelezen (onscherpe of contrastarme afbeelding).",
+        "reviewWarning": "Controleer elk veld: het kaartje was moeilijk leesbaar.",
+        "firstName": "Voornaam *",
+        "lastName": "Achternaam",
+        "error": {
+          "failed": "Het kaartje kon niet worden gelezen. Probeer opnieuw of vul het formulier handmatig in.",
+          "unreadable": "Geen tekst herkend. Probeer een scherpere, goed belichte foto of vul het formulier handmatig in."
+        },
+        "account": {
+          "searching": "Zoeken naar een bestaand account…",
+          "found": "Bestaand account gevonden: {{name}}. De lead wordt eraan gekoppeld.",
+          "multiple": "Meerdere accounts kunnen overeenkomen. Selecteer het juiste:",
+          "createNew": "Geen van deze, nieuw account aanmaken",
+          "newOption": "Nieuw account (van het kaartje)",
+          "willCreate": "Geen bestaand account komt overeen. Bij het opslaan van de lead wordt een nieuw account \"{{name}}\" aangemaakt.",
+          "newTitle": "Nieuw account",
+          "company": "Bedrijfsnaam *",
+          "website": "Website",
+          "address": "Adres",
+          "postalCode": "Postcode",
+          "city": "Plaats",
+          "country": "Land",
+          "matchName": "zelfde naam",
+          "matchDomain": "zelfde webdomein",
+          "matchSimilar": "vergelijkbare naam",
+          "error": "Bestaande accounts konden niet worden gecontroleerd. U kunt nog steeds handmatig een account kiezen."
+        },
+        "duplicate": {
+          "warning": "Er bestaat al een lead met dit e-mailadres: {{names}}.",
+          "confirm": "Er bestaat al een lead met het e-mailadres {{email}} ({{names}}). Toch een nieuwe lead aanmaken?"
+        },
+        "cameraPreview": "Cameravoorbeeld",
+        "cameraStarting": "Camera wordt gestart…",
+        "frameHint": "Plaats het kaartje in het kader",
+        "capture": "Foto maken",
+        "retake": "Opnieuw maken",
+        "camera": {
+          "retry": "Opnieuw proberen",
+          "permissionTitle": "Cameratoegang geweigerd",
+          "permission": "Sta cameratoegang voor deze site toe in de browserinstellingen en probeer het opnieuw. U kunt het formulier ook handmatig invullen.",
+          "noCameraTitle": "Geen camera gevonden",
+          "noCamera": "Er is geen camera beschikbaar op dit apparaat. Vul het formulier handmatig in.",
+          "insecureTitle": "Beveiligde verbinding vereist",
+          "insecure": "De camera werkt alleen via HTTPS. Open Projectum via het https://-adres.",
+          "busyTitle": "Camera bezet",
+          "busy": "De camera wordt door een andere app gebruikt. Sluit die en probeer het opnieuw.",
+          "unavailableTitle": "Camera niet beschikbaar",
+          "unavailable": "De camera kon niet worden gestart. Probeer opnieuw of vul het formulier handmatig in."
+        }
+      },
       "searchPlaceholder": "Contacten zoeken…",
       "totalLeads": "leads in totaal"
     },
@@ -5022,6 +5080,124 @@
       "loadError": "De klanten konden niet worden geladen.",
       "inactive": "Inactief",
       "clear": "Klant wissen"
+    }
+  },
+  "fourD": {
+    "ganttButton": "3D-planning",
+    "openFromGantt": "4D-planning openen: componenten van het 3D-model aan deze taken koppelen",
+    "title": "4D-planning",
+    "project": "Project",
+    "backToSchedule": "Terug naar de planning",
+    "components": "{{count}} componenten",
+    "archived": "{{count}} gearchiveerd",
+    "refreshSchedule": "Planning vernieuwen",
+    "refreshScheduleHint": "Geplande datums opnieuw uit de Gantt laden",
+    "deleteVersion": "Versie verwijderen",
+    "uploadModel": "3D-model uploaden",
+    "replaceModel": "Model vervangen",
+    "assembly": "Samenstelling",
+    "collapseAll": "Alles inklappen",
+    "searchComponents": "Componenten zoeken",
+    "filter": {
+      "all": "Alle",
+      "assigned": "Toegewezen",
+      "unassigned": "Niet toegewezen"
+    },
+    "show": "Tonen",
+    "hide": "Verbergen",
+    "noMatch": "Geen component komt overeen.",
+    "truncated": "Alleen de eerste {{count}} resultaten worden getoond.",
+    "linkedSummary": "{{assigned}} van {{total}} onderdelen aan een taak gekoppeld",
+    "modeModel": "Model",
+    "modeTimelapse": "Time-lapse",
+    "fit": "Passend maken (selectie of model)",
+    "viewIso": "Isometrisch aanzicht",
+    "viewTop": "Bovenaanzicht",
+    "viewFront": "Vooraanzicht",
+    "hideSelection": "Selectie verbergen",
+    "isolate": "Selectie isoleren",
+    "showAll": "Alles tonen",
+    "colorByAssignment": "Kleur volgens toewijzing",
+    "fullscreen": "Volledig scherm",
+    "legend": {
+      "inProgress": "Bezig",
+      "installed": "Geïnstalleerd",
+      "notStarted": "Niet gestart (verborgen)",
+      "unassigned": "Niet gekoppeld",
+      "linked": "Aan een taak gekoppeld",
+      "selected": "Geselecteerd",
+      "taskComponents": "Componenten van de taak"
+    },
+    "plannedSimulation": "Geplande simulatie",
+    "stats": "{{occurrences}} instanties · {{parts}} unieke onderdelen · {{triangles}} driehoeken",
+    "progress": {
+      "loading": "4D-planning laden…",
+      "download": "Model downloaden…",
+      "upload": "Model uploaden…",
+      "parse": "Structuur van de samenstelling lezen…",
+      "mesh": "Onderdelen meshen {{done}} / {{total}}…",
+      "build": "3D-scène opbouwen…",
+      "hint": "Het bestand wordt in uw browser verwerkt; de pagina blijft bruikbaar."
+    },
+    "empty": {
+      "title": "Nog geen 3D-model",
+      "text": "Upload een STEP- (.stp, .step) of GLB-model van maximaal {{max}} MB en koppel de componenten aan de Gantt-taken."
+    },
+    "error": {
+      "title": "Het 3D-model kon niet worden geopend",
+      "extension": "Alleen deze bestandstypen zijn toegestaan: {{list}}.",
+      "size": "Het bestand is leeg of groter dan {{max}} MB.",
+      "network": "De server is niet bereikbaar.",
+      "forbidden": "U hebt geen toestemming voor deze actie.",
+      "generic": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "selection": "Selectie",
+    "clear": "Wissen",
+    "selectionHint": "Klik op een onderdeel in de 3D-weergave of op een rij in de boom. Ctrl+klik voegt toe aan de selectie.",
+    "selectedCount": "{{count}} geselecteerd",
+    "selectedParts": "{{count}} onderdelen",
+    "selectParent": "Bovenliggende samenstelling selecteren",
+    "linkToTask": "Aan een Gantt-taak koppelen",
+    "searchTasks": "Taken zoeken",
+    "ganttTask": "Gantt-taak",
+    "assign": "Toewijzen",
+    "unassign": "Koppeling verwijderen",
+    "assignHint": "Een koppeling op een samenstelling geldt voor al haar onderdelen, tenzij een onderdeel een eigen koppeling heeft.",
+    "linkedTasks": "Gekoppelde taken",
+    "noLinkedTasks": "Nog geen component aan een taak gekoppeld.",
+    "parts": "{{count}} onderdelen",
+    "selectLinked": "Gekoppelde componenten selecteren",
+    "linkedComponents": "Gekoppelde componenten",
+    "inheritedOnly": "Alleen overgeërfde koppelingen (via een bovenliggende samenstelling).",
+    "play": "Afspelen",
+    "pause": "Pauze",
+    "restart": "Opnieuw",
+    "today": "Vandaag",
+    "speed": "Snelheid",
+    "speedOption": {
+      "1": "1 dag / s",
+      "7": "1 week / s",
+      "14": "2 weken / s",
+      "30": "1 maand / s"
+    },
+    "timelineIdle": "Druk op afspelen of verschuif de schuifregelaar om de time-lapse te starten",
+    "timeline": "Bouwtijdlijn",
+    "timelineEmpty": "Koppel componenten aan taken met geplande datums om de time-lapse op te bouwen.",
+    "plannedProgress": "Gepland (gesimuleerd)",
+    "plannedHint": "Aandeel gekoppelde onderdelen dat op deze datum volgens de geplande Gantt-datums is geïnstalleerd. Een simulatie, geen geregistreerde voortgang.",
+    "recordedProgress": "Geregistreerd (Gantt)",
+    "recordedHint": "% gereed ingevoerd in de Gantt voor de gekoppelde taken, gewogen naar onderdelen. Werkelijk geregistreerde voortgang, los van de datum op de tijdlijn.",
+    "showUnassigned": "Niet-gekoppelde onderdelen tonen",
+    "activeTasks": "Actieve taken",
+    "notice": {
+      "assigned": "{{count}} component(en) gekoppeld aan {{task}}.",
+      "unassigned": "{{count}} koppeling(en) verwijderd.",
+      "carriedOver": "{{carried}} koppeling(en) overgenomen van de vorige versie, {{dropped}} zonder overeenkomst.",
+      "scheduleRefreshed": "Geplande datums opnieuw geladen uit de Gantt."
+    },
+    "confirm": {
+      "replace": "Een nieuwe versie van het model uploaden? Koppelingen gaan over naar componenten op dezelfde plek in de samenstelling; de huidige versie wordt gearchiveerd.",
+      "delete": "Versie {{version}} van het model en de koppelingen verwijderen? De vorige versie wordt weer actief, als die er is."
     }
   }
 }

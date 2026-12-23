@@ -29,5 +29,13 @@
   }
   .state { display: grid; place-items: center; height: 60vh; font-size: 16px; font-weight: 600; color: var(--pm-text-muted); &.error { color: var(--pm-danger-text); } }
 }
-@media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
-@media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+/* Nested under .sales-page like the base rules, otherwise these breakpoints never win. */
+@media (max-width: 1200px) { .sales-page { .stats-grid { grid-template-columns: repeat(3, 1fr); } .grid-2 { grid-template-columns: 1fr; } } }
+@media (max-width: 768px) {
+  .sales-page {
+    padding: 14px;
+    .crumb { flex-wrap: wrap; }
+    .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; .kpi-card { padding: 12px; min-width: 0; b { font-size: 20px; overflow-wrap: anywhere; } } }
+    .detail-card { overflow-x: auto; th, td { padding: 9px 12px; } }
+  }
+}

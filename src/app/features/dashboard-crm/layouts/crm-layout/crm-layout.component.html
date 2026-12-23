@@ -1,5 +1,9 @@
 <div class="crm-shell">
-  <header class="crm-header">
+  <header class="crm-header" [class.search-open]="searchOpen">
+    <button type="button" class="crm-menu-btn" (click)="navOpen = !navOpen" [attr.aria-expanded]="navOpen"
+            aria-controls="crm-sidebar" [attr.aria-label]="'crm.layout.menu' | translate">
+      <span class="material-symbols-outlined">{{ navOpen ? 'close' : 'menu' }}</span>
+    </button>
     <a class="crm-logo" routerLink="/crm/dashboard">
       <span class="logo-mark">⌁</span>{{ 'crm.layout.projectumCrm' | translate }}
     </a>
@@ -31,13 +35,19 @@
       </div>
     </div>
 
+    <button type="button" class="crm-search-btn" (click)="searchOpen = !searchOpen" [attr.aria-expanded]="searchOpen"
+            [attr.aria-label]="'crm.layout.searchCrmRecords' | translate">
+      <span class="material-symbols-outlined">{{ searchOpen ? 'close' : 'search' }}</span>
+    </button>
+
     <app-nav-buttons class="workspace-link" [homes]="['/crm/opportunities', '/crm/dashboard']"></app-nav-buttons>
     
     <app-profile-menu></app-profile-menu>
   </header>
 
   <div class="crm-body">
-    <aside class="crm-sidebar">
+    <div class="crm-nav-backdrop" *ngIf="navOpen" (click)="navOpen = false" aria-hidden="true"></div>
+    <aside class="crm-sidebar" id="crm-sidebar" [class.open]="navOpen">
       
       <!-- ✅ SECTION MAIN : Navigation principale -->
       <section>
