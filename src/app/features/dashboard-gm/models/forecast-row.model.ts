@@ -9,6 +9,7 @@ export interface ScheduleTaskOption {
 
 export interface ForecastRow {
   financeEntryId: number;
+  parentId?: number | null;
   wbsCode: string;
   description: string;
   level: number;
@@ -19,6 +20,7 @@ export interface ForecastRow {
   
   resourceTypeCode?: string;
   remainingHours?: number;
+  hourRate?: number | null;
   remainingCost?: number;
 
   // ✅ NOUVEAUX CHAMPS pour la liaison manuelle Schedule
@@ -26,4 +28,9 @@ export interface ForecastRow {
   availableScheduleTasks?: ScheduleTaskOption[];
   
   periods: ForecastGridCell[];
+
+  // Calculated by the backend: leaf flag and remaining forecast cost in money
+  // (parents are rolled up from their leaves)
+  leaf?: boolean;
+  remainingForecastCost?: number;
 }

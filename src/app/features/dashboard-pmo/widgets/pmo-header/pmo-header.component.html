@@ -1,0 +1,26 @@
+<section class="pmo-header">
+  <div class="header-row">
+    <div class="header-left">
+      <!-- Back → Portfolio -->
+      <app-nav-buttons
+        [homes]="['/workspace']"
+        [showWorkspaces]="false"
+        [backLabel]="'Portfolio'"
+        [backIcon]="'dashboard'"
+        [backTo]="'/workspace'">
+      </app-nav-buttons>
+      <h1>{{ title }}</h1>
+    </div>
+
+    <div class="header-right">
+      <!-- Workspaces -->
+      <app-nav-buttons [homes]="['/workspace']" [showBack]="false"></app-nav-buttons>
+
+      <!-- Actions custom -->
+      <ng-content select="[pmoHeaderActions]"></ng-content>
+
+      <!-- ✅ SEULEMENT le profil (pas de cloche) -->
+      <app-profile-menu></app-profile-menu>
+    </div>
+  </div>
+</section>

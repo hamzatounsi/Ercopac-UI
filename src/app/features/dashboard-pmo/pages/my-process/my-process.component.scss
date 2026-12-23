@@ -1,0 +1,470 @@
+// ============================================
+// LAYOUT SHELL (sidebar + main) — À LA RACINE
+// ============================================
+.pmo-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--pm-bg, #f6f8fb);
+}
+
+.pmo-main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px;
+  overflow-y: auto;
+  height: 100vh;
+}
+
+// ============================================
+// PAGE HEADER
+// ============================================
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 950;
+    small {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--pm-text-muted, #64748b);
+    }
+  }
+}
+
+// ============================================
+// KPI CARDS
+// ============================================
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid var(--pm-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 16px 18px;
+  .kpi-label {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--pm-text-muted, #64748b);
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 950;
+    line-height: 1;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--pm-text-muted, #64748b);
+    margin-top: 4px;
+  }
+}
+
+// ============================================
+// TIMELINE CHEVRONS
+// ============================================
+.timeline-scroll {
+  background: #fff;
+  border: 1px solid var(--pm-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.timeline-track {
+  display: flex;
+  gap: 6px;
+  min-width: 900px;
+}
+.phase-chevron {
+  flex: 1;
+  // ✅ Par défaut : FOND BLANC (pas coloré)
+  background: #fff;
+  border: 1px solid var(--pm-border, #e2e8f0);
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  color: var(--pm-text, #172033);  // texte sombre par défaut
+
+  // Effet chevron
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+
+  &:first-child {
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  }
+  &:last-child {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%);
+  }
+
+  // ✅ Petit indicateur de couleur sur les phases inactives (bande gauche)
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--pm-border, #e2e8f0);
+    border-radius: 8px 0 0 8px;
+  }
+
+  // ✅ Quand ACTIVE : la phase prend sa couleur
+  &.active {
+    color: #fff;
+    transform: scale(1.02);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+
+    &.color-blue   { background: #3b82f6; }
+    &.color-green  { background: #10b981; }
+    &.color-orange { background: #f59e0b; }
+    &.color-purple { background: #8b5cf6; }
+    &.color-red    { background: #ef4444; }
+
+    &::before {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .chevron-number,
+    .chevron-name,
+    .chevron-steps,
+    .chevron-gate {
+      color: #fff;
+    }
+  }
+
+  // ✅ Phases inactives : juste une petite bande colorée à gauche
+  &:not(.active) {
+    &.color-blue   { border-left: 3px solid #3b82f6; }
+    &.color-green  { border-left: 3px solid #10b981; }
+    &.color-orange { border-left: 3px solid #f59e0b; }
+    &.color-purple { border-left: 3px solid #8b5cf6; }
+    &.color-red    { border-left: 3px solid #ef4444; }
+
+    .chevron-name {
+      color: var(--pm-text, #172033);
+      font-weight: 800;
+    }
+    .chevron-number {
+      color: var(--pm-text-muted, #64748b);
+    }
+    .chevron-steps,
+    .chevron-gate {
+      color: var(--pm-text-muted, #64748b);
+    }
+  }
+
+  &:hover:not(.active) {
+    background: var(--pm-surface-muted, #f8fafc);
+  }
+
+  .chevron-number {
+    font-size: 11px;
+    font-weight: 900;
+    opacity: 0.7;
+  }
+  .chevron-name {
+    font-size: 14px;
+    font-weight: 900;
+    margin: 2px 0;
+  }
+  .chevron-steps {
+    font-size: 11px;
+    color: var(--pm-text-muted, #64748b);
+  }
+  .chevron-gate {
+    font-size: 10px;
+    color: var(--pm-text-muted, #64748b);
+    margin-top: 4px;
+  }
+}
+
+// ============================================
+// PHASE DETAIL
+// ============================================
+.phase-detail {
+  background: #fff;
+  border: 1px solid var(--pm-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.phase-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+  h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 950;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--pm-text-muted, #64748b);
+  }
+}
+
+.phase-detail-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gate-badge {
+  background: var(--pm-primary-soft, #e8f1fb);
+  color: var(--pm-primary, #285f93);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+// ============================================
+// STEPS TABLE
+// ============================================
+.steps-table {
+  width: 100%;
+  border-collapse: collapse;
+  th {
+    text-align: left;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--pm-text-muted, #64748b);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--pm-border, #e2e8f0);
+  }
+  td {
+    padding: 12px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--pm-border, #e2e8f0);
+  }
+  tbody tr:hover {
+    background: var(--pm-surface-muted, #f8fafc);
+  }
+}
+
+.role-badge {
+  background: var(--pm-surface-muted, #f8fafc);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.template-link {
+  color: var(--pm-primary, #285f93);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.empty {
+  color: var(--pm-text-muted, #64748b);
+}
+
+.badge-mandatory {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.badge-optional {
+  background: var(--pm-surface-muted, #f8fafc);
+  color: var(--pm-text-muted, #64748b);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.empty-row {
+  text-align: center;
+  padding: 24px;
+  color: var(--pm-text-muted, #64748b);
+  font-style: italic;
+}
+
+.phase-footer {
+  margin: 14px 0 0;
+  font-size: 11px;
+  color: var(--pm-text-muted, #64748b);
+}
+
+// ============================================
+// BUTTONS
+// ============================================
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 12px;
+  &.btn-primary {
+    background: var(--pm-primary, #285f93);
+    color: #fff;
+    &:hover { background: var(--pm-primary-strong, #174b7c); }
+  }
+  &.btn-light {
+    background: #fff;
+    border: 1px solid var(--pm-border, #e2e8f0);
+    color: var(--pm-text, #172033);
+    &:hover { background: var(--pm-surface-muted, #f8fafc); }
+  }
+}
+
+// ============================================
+// MODAL
+// ============================================
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 14px;
+  width: 600px;
+  max-width: 90vw;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--pm-border, #e2e8f0);
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 950;
+  }
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--pm-text-muted, #64748b);
+}
+
+.modal-body {
+  padding: 22px;
+}
+
+.modal-footer {
+  padding: 16px 22px;
+  border-top: 1px solid var(--pm-border, #e2e8f0);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.form-field {
+  margin-bottom: 14px;
+  label {
+    display: block;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--pm-text-muted, #64748b);
+    margin-bottom: 6px;
+  }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--pm-border, #e2e8f0);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    &:focus {
+      outline: none;
+      border-color: var(--pm-primary, #285f93);
+    }
+  }
+  textarea {
+    resize: vertical;
+  }
+}
+// Navigation ◀ ▶
+.nav-btns {
+  display: flex;
+  gap: 4px;
+}
+.btn-icon {
+  padding: 6px 10px;
+  font-size: 11px;
+  &[disabled] { opacity: 0.4; cursor: not-allowed; }
+}
+
+// Bouton Delete (rouge) dans le footer
+.btn-danger {
+  background: #fff;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  &:hover { background: #fef2f2; border-color: #ef4444; }
+}
+.footer-split {
+  justify-content: space-between;
+}
+.footer-right {
+  display: flex;
+  gap: 10px;
+}
+
+// Checkbox "Required to pass the gate"
+.checkbox-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pm-text, #172033);
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--pm-primary, #285f93);
+    cursor: pointer;
+  }
+}

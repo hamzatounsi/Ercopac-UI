@@ -1,1 +1,85 @@
-<p>live-chat works!</p>
+<div class="chat-page">
+  <aside class="conv-panel">
+    <div class="conv-head">
+      <div class="conv-title">
+        <h1>{{ 'ticketing.chat.liveChat' | translate }}</h1>
+        <button type="button" class="primary small" (click)="picking = !picking">{{ picking ? ('common.cancel' | translate) : ('ticketing.chat.newChat' | translate) }}</button>
+      </div>
+
+      <ng-container *ngIf="!picking">
+        <input [(ngModel)]="search" [placeholder]="'ticketing.chat.searchConversations' | translate" [attr.aria-label]="'ticketing.chat.searchConversations' | translate">
+      </ng-container>
+      <ng-container *ngIf="picking">
+        <input [(ngModel)]="contactSearch" placeholder="Search {{ isStaff ? 'colleagues and clients' : 'support agents' }}" [attr.aria-label]="'ticketing.chat.searchContacts' | translate">
+      </ng-container>
+    </div>
+
+    <!-- Contact picker -->
+    <ng-container *ngIf="picking">
+      <div class="state" *ngIf="!filteredContacts.length">{{ 'ticketing.chat.noOneChat' | translate }}</div>
+      <button type="button" class="conv" *ngFor="let c of filteredContacts" (click)="startChat(c)">
+        <span class="avatar" [class.client]="!c.staff">{{ initials(c.fullName) }}</span>
+        <span class="conv-body">
+          <span class="conv-top"><strong>{{ c.fullName | upperName }}</strong><span class="kind" [class.client]="!c.staff">{{ c.staff ? ('ticketing.chat.support' | translate) : ('ticketing.chat.client' | translate) }}</span></span>
+          <span class="conv-preview">{{ c.email }}</span>
+        </span>
+      </button>
+    </ng-container>
+
+    <!-- My conversations -->
+    <ng-container *ngIf="!picking">
+      <div class="state" *ngIf="loading">{{ 'ticketing.chat.loadingConversations' | translate }}</div>
+      <div class="state" *ngIf="!loading && !filteredConversations.length">
+        {{ 'ticketing.chat.noConversationsYetClick' | translate }}
+      </div>
+      <button type="button" class="conv" *ngFor="let c of filteredConversations; trackBy: trackByContact"
+              [class.active]="partner?.id === c.contact.id" (click)="open(c.contact)">
+        <span class="avatar" [class.client]="!c.contact.staff">{{ initials(c.contact.fullName) }}</span>
+        <span class="conv-body">
+          <span class="conv-top">
+            <strong>{{ c.contact.fullName }}</strong>
+            <time>{{ c.lastMessageAt | date:'short' }}</time>
+          </span>
+          <span class="conv-meta">
+            <span class="conv-preview">{{ c.lastFromMe ? ('ticketing.chat.you' | translate) + ' ' : '' }}{{ c.lastMessage }}</span>
+            <span class="unread" *ngIf="c.unread">{{ c.unread }}</span>
+          </span>
+        </span>
+      </button>
+    </ng-container>
+  </aside>
+
+  <section class="thread-panel">
+    <ng-container *ngIf="partner as p; else empty">
+      <header class="thread-head">
+        <span class="avatar" [class.client]="!p.staff">{{ initials(p.fullName) }}</span>
+        <div>
+          <strong>{{ p.fullName | upperName }}</strong>
+          <small>{{ p.staff ? ('ticketing.chat.support' | translate) : ('ticketing.chat.client' | translate) }} · {{ p.email }}</small>
+        </div>
+      </header>
+
+      <p class="error" *ngIf="error">{{ error }}</p>
+
+      <div class="thread" #thread>
+        <div class="state" *ngIf="!messages.length">{{ 'ticketing.chat.noMessagesYetSay' | translate: { fullName: p.fullName } }}</div>
+        <div class="msg" *ngFor="let m of messages; trackBy: trackById" [class.mine]="isMine(m)">
+          <p>{{ m.message }}</p>
+          <time>{{ m.createdAt | date:'short' }}<span *ngIf="isMine(m) && m.readAt"> {{ 'ticketing.chat.read' | translate }}</span></time>
+        </div>
+      </div>
+
+      <footer class="composer">
+        <textarea [(ngModel)]="message" rows="2" (keydown)="onKeydown($event)"
+                  placeholder="Message {{ p.fullName | upperName }}… (Enter to send, Shift+Enter for a new line)"></textarea>
+        <button type="button" class="primary" (click)="send()" [disabled]="sending || !message.trim()">
+          {{ sending ? ('ticketing.chat.sending' | translate) : ('ticketing.chat.send' | translate) }}
+        </button>
+      </footer>
+    </ng-container>
+
+    <ng-template #empty>
+      <div class="state empty">{{ 'ticketing.chat.selectConversationStartNew' | translate }}</div>
+    </ng-template>
+  </section>
+</div>

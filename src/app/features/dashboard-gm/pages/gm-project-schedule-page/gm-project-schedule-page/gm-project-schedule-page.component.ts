@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+    NgZone,
   OnInit,
   OnDestroy,
   ViewChild
@@ -15,6 +16,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MilestoneService } from '../../../services/milestone.service';
 import { MilestoneType } from '../../../models/milestone-type.model';
 import { GmProjectTimelineService } from '../../../services/gm-project-timeline.service';
+import { ProjectDataSyncService } from '../../../services/project-data-sync.service';
 import {
   GmProjectScheduleTask,
   TaskDependencyDto
@@ -98,8 +100,27 @@ interface GanttDisplayPreferences {
   styleUrls: ['./gm-project-schedule-page.component.scss']
 })
 export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterViewInit {
-  @ViewChild('tableBodyScroll') tableBodyScroll!: ElementRef<HTMLDivElement>;
-  @ViewChild('ganttBodyScroll') ganttBodyScroll!: ElementRef<HTMLDivElement>;
+  private tableRef?: ElementRef<HTMLDivElement>;
+  private ganttRef?: ElementRef<HTMLDivElement>;
+  private unbindScroll?: () => void;
+
+  @ViewChild('tableBodyScroll')
+  set tableBodyScroll(ref: ElementRef<HTMLDivElement> | undefined) {
+    this.tableRef = ref;
+    this.bindScrollSync();
+  }
+  get tableBodyScroll(): ElementRef<HTMLDivElement> | undefined {
+    return this.tableRef;
+  }
+
+  @ViewChild('ganttBodyScroll')
+  set ganttBodyScroll(ref: ElementRef<HTMLDivElement> | undefined) {
+    this.ganttRef = ref;
+    this.bindScrollSync();
+  }
+  get ganttBodyScroll(): ElementRef<HTMLDivElement> | undefined {
+    return this.ganttRef;
+  }
   @ViewChild('timelineHeaderScroll') timelineHeaderScroll!: ElementRef<HTMLDivElement>;
   @ViewChild('leftHeaderScroll') leftHeaderScroll!: ElementRef<HTMLDivElement>;
   @ViewChild('monthHeaderScroll') monthHeaderScroll!: ElementRef<HTMLDivElement>;
@@ -123,7 +144,24 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   dayWidth = 40;
   project: ProjectDashboardRow | null = null;
   resourceSearchTerm = '';
-  filteredResourceOptions: { id: number; fullName: string; departmentCode: string; resourceType: string }[] = [];
+  private _filteredResourceOptions: { id: number; fullName: string; departmentCode: string; resourceType: string }[] = [];
+  // Cached so the native <select> keeps the same <optgroup>/<option> elements between change-detection runs.
+  // A getter that built new group objects on every run made Angular recreate the options and the dropdown could not open.
+  private _groupedResourceOptions: { type: string; users: { id: number; fullName: string; departmentCode: string; resourceType: string }[] }[] = [];
+  get filteredResourceOptions(): { id: number; fullName: string; departmentCode: string; resourceType: string }[] {
+    return this._filteredResourceOptions;
+  }
+  set filteredResourceOptions(value: { id: number; fullName: string; departmentCode: string; resourceType: string }[]) {
+    this._filteredResourceOptions = value ?? [];
+    const groups = new Map<string, { id: number; fullName: string; departmentCode: string; resourceType: string }[]>();
+    this._filteredResourceOptions.forEach(u => {
+      const key = u.resourceType || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(u);
+    });
+    this._groupedResourceOptions = Array.from(groups.entries()).map(([type, users]) => ({ type, users }));
+  }
+
   readonly rowHeight = 28;
   readonly activityBarTop = 9;
   readonly activityBarHeight = 12;
@@ -131,10 +169,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   readonly summaryBarHeight = 4;
   readonly milestoneTop = 10;
   readonly milestoneSize = 12;
+
   activeMode: 'baseline' | 'actual' = 'baseline';
   activeZoom: '2W' | '1M' | '2M' | 'Day' = '1M';
-  private syncingVertical = false;
-  private syncingHorizontal = false;
 
   stats = {
     total: 0,
@@ -162,6 +199,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   templateDescription = '';
   applyingTemplate = false;
   actionsCount = 0;
+
   templates: {
     id: number;
     name: string;
@@ -180,11 +218,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   baselineName = '';
   baselines: ProjectBaseline[] = [];
   dependencyTypes = ['FS', 'SS', 'FF', 'SF'];
+
   newDependency = {
     predecessorTaskId: null as number | null,
     dependencyType: 'FS',
     lagDays: 0
   };
+
   newSupplier: TaskResourceAssignment = {
     resourceType: '',
     assignmentName: '',
@@ -194,12 +234,14 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     assignedUserId: null,
     supplierId: null
   };
+
   resourceOptions: { id: number; fullName: string; departmentCode: string; resourceType: string }[] = [];
   levelMenuOpen = false;
   deptMenuOpen = false;
   columnsMenuOpen = false;
   selectedLevelFilter: number | 'ALL' = 'ALL';
   selectedDepartmentFilter = 'ALL';
+
   columnVisibility: GanttColumnVisibility = {
     id: true,
     wbs: true,
@@ -217,19 +259,28 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     baselineEnd: true,
     milestone: true
   };
+
   leftPaneWidth = 750;
   private isResizing = false;
   structureSaving = false;
   readonly minLeftPaneWidth = 120;
   readonly minTimelineWidth = 120;
   readonly plannerResizerWidth = 4;
+
   editedRows: Record<number, Partial<GmProjectScheduleTask>> = {};
   private readonly inlineNameEdits = new Map<number, { original: string; value: string; committed: boolean }>();
   collapsedTaskIds = new Set<number>();
   exportModalOpen = false;
   exportScope: 'ALL' | 'CUSTOMER_NO' = 'ALL';
+
+  // ✅ AJOUT : Propriétés manquantes pour le template
+  importResult: { count: number; notes: string[] } | null = null;
+  importPreview: { tasks: any[]; replacedTaskCount: number; recognised: string[]; missing: string[]; notes: string[] } | null = null;
+  nameEditorTask: GmProjectScheduleTask | null = null;
+
   taskHistory: ProjectTaskHistory[] = [];
   historyLoading = false;
+
   dragState: {
     taskId: number;
     startClientX: number;
@@ -238,9 +289,17 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     mode: 'baseline' | 'actual';
     deltaDays: number;
   } | null = null;
+
   taskResources: TaskResourceAssignment[] = [];
   private supplierAssignmentIds = new Set<number>();
   supplierOptions: { id: number; code: string | null; name: string; resourceTypeCodes: string[] }[] = [];
+  /** False while a picker list is being fetched, so the "nothing linked" hint is not shown during loading. */
+  supplierOptionsLoaded = false;
+  resourceOptionsLoaded = false;
+  /** The picker request was refused or failed: shown as an error, not as "no resource / supplier with this type". */
+  resourceOptionsLoadFailed = false;
+  supplierOptionsLoadFailed = false;
+
   newResource: TaskResourceAssignment = {
     resourceType: '',
     assignmentName: '',
@@ -249,6 +308,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     cost: 0,
     assignedUserId: null
   };
+
   consoleConfig: TaskConsoleConfig | null = null;
   consoleLogs: TaskConsoleLog[] = [];
   consoleLoading = false;
@@ -276,30 +336,43 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     private authService: AuthService,
     private resourceConfigService: ResourceConfigService,
     private milestoneService: MilestoneService,
-    private readonly changeDetector: ChangeDetectorRef
+      private readonly changeDetector: ChangeDetectorRef,
+    private readonly zone: NgZone,
+    private syncService: ProjectDataSyncService
   ) {}
 
-  ngOnInit(): void {
-    this.initForm();
-    this.setupTaskFormAutoCalculations();
-    this.route.paramMap.pipe(
-      map(params => Number(params.get('id'))),
-      distinctUntilChanged(),
-      takeUntil(this.destroy$)
-    ).subscribe(projectId => {
-      if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
-      this.projectId = projectId;
-      this.isMyCsSchedule = this.router.url.includes('/my-cs/');
-      this.restoreGanttDisplayPreferences();
-      this.loadSchedule();
-      this.loadResourceOptions();
-      this.loadConfiguredResourceTypes();
-      this.loadProjectName();
-      this.loadMilestoneTypes();
-      const roles = this.authService.getRoles();
 
+  ngOnInit(): void {
+  this.initForm();
+  this.setupTaskFormAutoCalculations();
+
+  // ✅ ÉCOUTER les updates du Tracker (une seule fois, en dehors du route param)
+  this.syncService.onTaskUpdated()
+    .pipe(takeUntil(this.destroy$))
+    .subscribe((updatedProjectId: number) => {
+      if (updatedProjectId === this.projectId) {
+        console.log('[Schedule] Rechargement suite à un update externe du Tracker');
+        this.loadSchedule();
+      }
     });
-  }
+
+  // ✅ Route param (séparé)
+  this.route.paramMap.pipe(
+    map(params => Number(params.get('id'))),
+    distinctUntilChanged(),
+    takeUntil(this.destroy$)
+  ).subscribe(projectId => {
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
+    this.projectId = projectId;
+    this.isMyCsSchedule = this.router.url.includes('/my-cs/');
+    this.restoreGanttDisplayPreferences();
+    this.loadSchedule();
+    this.loadResourceOptions();
+    this.loadConfiguredResourceTypes();
+    this.loadProjectName();
+    this.loadMilestoneTypes();
+  });
+}
 
   ngAfterViewInit(): void { this.clampLeftPaneWidth(); }
 
@@ -312,7 +385,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const target = event.target as HTMLElement;
     const isTypingField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
     if (isTypingField) return;
-
     if (event.key === 'Home') {
       event.preventDefault();
       this.scrollToTop();
@@ -324,11 +396,20 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
 
   // ---------------- Navigation ----------------
   backToProjectum(): void { this.router.navigate(['/gm/projectum']); }
+  
+  // ✅ AJOUT : Méthodes de navigation pour les tabs
+  goToSchedule(): void { this.router.navigate(['/gm/projects', this.projectId, 'schedule']); }
   goToActions(): void { this.router.navigate(['/gm/projects', this.projectId, 'actions']); }
   goToFinance(): void { this.router.navigate(['/gm/projects', this.projectId, 'finance']); }
   goToForecast(): void { this.router.navigate(['/gm/projects', this.projectId, 'forecast']); }
   goToRisks(): void { this.router.navigate(['/gm/projects', this.projectId, 'risks']); }
   goToChangeRequests(): void { this.router.navigate(['/gm/projects', this.projectId, 'change-requests']); }
+  goToHealth(): void { this.router.navigate(['/gm/projects', this.projectId, 'health']); }
+
+  // ✅ AJOUT : Helper pour savoir quel tab est actif
+  isActive(route: string): boolean {
+    return this.router.url.includes(route);
+  }
 
   // ---------------- Project name ----------------
   loadProjectName(): void {
@@ -486,7 +567,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       status: [''],
       color: [''],
       assignedUserId: [null],
-      resourceType: ['']
+      resourceType: [''],
+      calendarId: [null]
     });
   }
 
@@ -516,7 +598,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       status: task.status ?? '',
       color: task.color ?? '',
       assignedUserId: task.assignedUserId ?? null,
-      resourceType: task.resourceType ?? ''
+      resourceType: task.resourceType ?? '',
+      calendarId: task.calendarId ?? null
     };
   }
 
@@ -565,9 +648,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+  this.unbindScroll?.();
+  this.destroy$.next();
+  this.destroy$.complete();
+}
 
   private synchronizeTaskDates(
     task: GmProjectScheduleTask,
@@ -585,9 +669,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (changed === 'baselineStart') {
       const duration = this.normalizeDuration(task.durationDays);
       task.durationDays = duration;
-      if (task.baselineStart) {
-        task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1);
-      }
+   if (task.baselineStart) {
+  task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1, task);
+}
       task.plannedStart = task.baselineStart ?? undefined;
       task.plannedEnd = task.baselineEnd ?? undefined;
       return true;
@@ -595,7 +679,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (changed === 'baselineEnd') {
       if (this.hasInvalidDateRange(task.baselineStart, task.baselineEnd)) return false;
       if (task.baselineStart && task.baselineEnd) {
-        task.durationDays = this.calculateScheduledDurationDays(task.baselineStart, task.baselineEnd);
+        task.durationDays = this.calculateScheduledDurationDays(task.baselineStart, task.baselineEnd,task);
       }
       task.plannedStart = task.baselineStart ?? undefined;
       task.plannedEnd = task.baselineEnd ?? undefined;
@@ -605,25 +689,25 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       const duration = this.normalizeDuration(task.durationDays);
       task.durationDays = duration;
       if (task.actualStart) {
-        task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1);
+        task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1,task);
       }
       return true;
     }
     if (changed === 'actualEnd') {
       if (this.hasInvalidDateRange(task.actualStart, task.actualEnd)) return false;
       if (task.actualStart && task.actualEnd) {
-        task.durationDays = this.calculateScheduledDurationDays(task.actualStart, task.actualEnd);
+        task.durationDays = this.calculateScheduledDurationDays(task.actualStart, task.actualEnd,task);
       }
       return true;
     }
     const duration = this.normalizeDuration(task.durationDays);
     task.durationDays = duration;
     if (task.baselineStart) {
-      task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1);
+      task.baselineEnd = this.addScheduledDaysToDateString(task.baselineStart, duration - 1,task);
       task.plannedStart = task.baselineStart;
       task.plannedEnd = task.baselineEnd;
     }
-    if (task.actualStart) task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1);
+    if (task.actualStart) task.actualEnd = this.addScheduledDaysToDateString(task.actualStart, duration - 1,task);
     return true;
   }
 
@@ -631,37 +715,64 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const duration = Number(value);
     return Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : 1;
   }
+private getWorkingDays(): Set<number> {
+  return new Set(this.activeWorkingDays);
+}
 
-  private getWorkingDays(): Set<number> {
-    return new Set(this.activeWorkingDays);
+/** ✅ GARDEE : Utilisée par normalizeImportedTaskDates et isNonWorkingDay (fallback projet) */
+private isWorkingDate(date: Date): boolean {
+  return this.getWorkingDays().has(date.getDay() || 7);
+}
+
+// ✅ CORRECTION — Ajouter des méthodes qui acceptent une tâche
+workingDaysList(task?: GmProjectScheduleTask | null): number[] {
+  if (!task?.calendarId) return this.activeWorkingDays;
+  const calendar = this.calendars.find(c => c.id === task.calendarId);
+  return calendar?.workingDays ?? this.activeWorkingDays;
+}
+
+/** ✅ PUBLIC — accepte null ET undefined */
+isWorkingDateForTask(date: Date, task?: GmProjectScheduleTask | null): boolean {
+  const workingDays = this.workingDaysList(task);
+  return new Set(workingDays).has(date.getDay() || 7);
+}
+/** Ajoute des jours ouvrés selon le calendrier de la tâche */
+private addScheduledDaysToDateStringForTask(dateStr: string, days: number, task?: GmProjectScheduleTask | null): string {
+  const cursor = this.toDateOnly(dateStr);
+  const direction = days < 0 ? -1 : 1;
+  let remaining = Math.abs(days);
+  while (remaining > 0) {
+    cursor.setDate(cursor.getDate() + direction);
+    if (this.isWorkingDateForTask(cursor, task)) remaining--;
   }
+  return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+}
+/** ✅ PUBLIC — utilisée dans le template HTML */
+isNonWorkingDayFor(day: TimelineDay, task?: GmProjectScheduleTask | null): boolean {
+  return !this.isWorkingDateForTask(day.date, task);
+}
 
-  private isWorkingDate(date: Date): boolean {
-    return this.getWorkingDays().has(date.getDay() || 7);
+private calculateScheduledDurationDays(start: string, end: string, task?: GmProjectScheduleTask): number {
+  const cursor = this.toDateOnly(start);
+  const last = this.toDateOnly(end);
+  let duration = 0;
+  while (cursor <= last) {
+    if (this.isWorkingDateForTask(cursor, task)) duration++;  // ✅ Utilise le calendrier de l'activité
+    cursor.setDate(cursor.getDate() + 1);
   }
+  return Math.max(1, duration);
+}
 
-  private calculateScheduledDurationDays(start: string, end: string): number {
-    const cursor = this.toDateOnly(start);
-    const last = this.toDateOnly(end);
-    let duration = 0;
-    while (cursor <= last) {
-      if (this.isWorkingDate(cursor)) duration++;
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return Math.max(1, duration);
+private addScheduledDaysToDateString(dateStr: string, days: number, task?: GmProjectScheduleTask): string {
+  const cursor = this.toDateOnly(dateStr);
+  const direction = days < 0 ? -1 : 1;
+  let remaining = Math.abs(days);
+  while (remaining > 0) {
+    cursor.setDate(cursor.getDate() + direction);
+    if (this.isWorkingDateForTask(cursor, task)) remaining--;  // ✅ Utilise le calendrier de l'activité
   }
-
-  private addScheduledDaysToDateString(dateStr: string, days: number): string {
-    const cursor = this.toDateOnly(dateStr);
-    const direction = days < 0 ? -1 : 1;
-    let remaining = Math.abs(days);
-    while (remaining > 0) {
-      cursor.setDate(cursor.getDate() + direction);
-      if (this.isWorkingDate(cursor)) remaining--;
-    }
-    return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-  }
-
+  return `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+}
   private hasInvalidDateRange(start?: string | null, end?: string | null): boolean {
     if (!start || !end) return false;
     const normalizedStart = this.normalizeDateString(start);
@@ -701,6 +812,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   // ---------------- Drawer ----------------
   selectTask(task: GmProjectScheduleTask): void {
     this.closeContextMenu();
+    if (this.drawerOpen && this.selectedTask?.id !== task.id) {
+      // The bottom panel stays open: load the new task's resources, suppliers and pickers, keep the current tab
+      const currentTab = this.activeDetailTab;
+      this.openTaskDrawer(task);
+      this.activeDetailTab = currentTab;
+      return;
+    }
     this.selectedTask = task;
   }
 
@@ -732,14 +850,8 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       unitsPercent: 100, cost: 0, assignedUserId: null, supplierId: null
     };
     this.resourceSearchTerm = '';
-    if (task.resourceType) {
-      this.newResource.resourceType = task.resourceType;
-      this.filteredResourceOptions = this.resourceOptions.filter(
-        u => (u.resourceType ?? '').toUpperCase() === (task.resourceType ?? '').toUpperCase()
-      );
-    } else {
-      this.filteredResourceOptions = [...this.resourceOptions];
-    }
+    // Pre-filter the resource picker by the task's resource type (same normalisation as the type dropdown)
+    this.filterResources();
     if (this.selectedTemplateScope === 'selected' && !task) {
       this.selectedTemplateScope = 'all';
     }
@@ -758,6 +870,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.selectedTask = null;
     this.taskResources = [];
     this.supplierOptions = [];
+    this.supplierOptionsLoaded = false;
     this.newDependency = { predecessorTaskId: null, dependencyType: 'FS', lagDays: 0 };
     this.newResource = {
       resourceType: '',
@@ -1184,6 +1297,29 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     (event.target as HTMLInputElement).value = task.name ?? '';
     (event.target as HTMLInputElement).blur();
   }
+
+  // ✅ AJOUT : Name Editor Modal Methods
+  openNameEditor(task: GmProjectScheduleTask): void {
+    this.nameEditorTask = task;
+    this.beginInlineNameEdit(task);
+  }
+
+  closeNameEditor(save: boolean, event?: Event): void {
+    event?.preventDefault();
+    if (save && this.nameEditorTask) {
+      this.commitInlineNameEdit(this.nameEditorTask);
+    } else if (this.nameEditorTask) {
+      this.cancelInlineNameEdit(this.nameEditorTask, event as Event);
+    }
+    this.nameEditorTask = null;
+  }
+
+  onNameEditorBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('activity-name-editor')) {
+      this.closeNameEditor(false);
+    }
+  }
+
   onInlineDateChange(
     task: GmProjectScheduleTask,
     field: 'actualStart' | 'actualEnd' | 'baselineStart' | 'baselineEnd',
@@ -1191,7 +1327,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   ): void {
     this.applyPickerDateChange(task, field, value);
   }
-
   private applyPickerDateChange(
     task: GmProjectScheduleTask,
     field: 'actualStart' | 'actualEnd' | 'baselineStart' | 'baselineEnd',
@@ -1201,7 +1336,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.updateLocalTaskField(task, field, value, false);
     this.saveInlineTask(task);
   }
-
   updateLocalTaskField(
     task: GmProjectScheduleTask,
     field: keyof GmProjectScheduleTask,
@@ -1241,12 +1375,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     if (queueAutoSave) this.queueTaskAutoSave(task);
   }
-
   private queueTaskAutoSave(task: GmProjectScheduleTask): void {
     clearTimeout(this.formAutoSaveTimer);
     this.formAutoSaveTimer = setTimeout(() => this.saveInlineTask(task), 600);
   }
-
   getPredecessorText(task: GmProjectScheduleTask): string {
     if (!task.dependencies?.length) return '—';
     return task.dependencies.map(dep => {
@@ -1258,20 +1390,17 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       return `${ref}${type}${lagText}`;
     }).join(', ');
   }
-
   getEditableValue(task: GmProjectScheduleTask, field: keyof GmProjectScheduleTask): any {
     const edited = this.editedRows[task.id];
     const value = edited && field in edited ? edited[field] : task[field];
     return value ?? '';
   }
-
   updateInlineField(task: GmProjectScheduleTask, field: keyof GmProjectScheduleTask, value: any): void {
     if ((field === 'departmentCode' || field === 'resourceType') && !this.isActivity(task)) return;
     if (!this.editedRows[task.id]) this.editedRows[task.id] = {};
     this.editedRows[task.id][field] = value;
     (task as any)[field] = value;
   }
-
   saveTask(): void {
     if (!this.selectedTask || this.taskForm.invalid) {
       this.taskForm.markAllAsTouched();
@@ -1301,7 +1430,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     });
   }
-
   saveInlineTask(task: GmProjectScheduleTask): void {
     clearTimeout(this.formAutoSaveTimer);
     const tasksToSave = [task, ...[...this.pendingCascadeSaveIds]
@@ -1310,7 +1438,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.pendingCascadeSaveIds.clear();
     tasksToSave.forEach(candidate => this.persistInlineTask(candidate));
   }
-
   private persistInlineTask(task: GmProjectScheduleTask): void {
     if (this.hasInvalidDateRange(task.baselineStart, task.baselineEnd)
       || this.hasInvalidDateRange(task.actualStart, task.actualEnd)) return;
@@ -1337,7 +1464,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     });
   }
-
   private saveDraggedTask(task: GmProjectScheduleTask): void {
     if (this.activeMode === 'baseline') {
       this.recalculateDurationFromDates(task);
@@ -1357,21 +1483,18 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (this.history.length > 50) this.history.shift();
     this.future = [];
   }
-
   undo(): void {
     if (!this.history.length) return;
     this.future.push(this.cloneTasks(this.tasks));
     const previous = this.history.pop();
     if (previous) { this.tasks = this.cloneTasks(previous); this.computeStats(); this.buildTimeline(); this.syncSelectedTaskReference(); }
   }
-
   redo(): void {
     if (!this.future.length) return;
     this.history.push(this.cloneTasks(this.tasks));
     const next = this.future.pop();
     if (next) { this.tasks = this.cloneTasks(next); this.computeStats(); this.buildTimeline(); this.syncSelectedTaskReference(); }
   }
-
   private syncSelectedTaskReference(): void {
     if (!this.selectedTask) return;
     const refreshed = this.tasks.find(t => t.id === this.selectedTask?.id) ?? null;
@@ -1390,12 +1513,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     a.click();
     URL.revokeObjectURL(url);
   }
-
   openImportPicker(input: HTMLInputElement): void {
     this.importMenuOpen = false;
     input.click();
   }
-
   async importScheduleFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -1429,8 +1550,38 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
   }
 
+  // ✅ AJOUT : Import Preview & Result Helpers
+  importNotesSummary(notes: string[]): string[] {
+    if (!notes || !notes.length) return [];
+    return notes.slice(0, 5);
+  }
+
+  cancelScheduleImport(): void {
+    this.importPreview = null;
+  }
+
+  confirmScheduleImport(): void {
+    if (!this.importPreview) return;
+    this.saving = true;
+    this.importStatus = 'Importing schedule...';
+    this.service.importSchedule(this.projectId, this.importPreview.tasks).subscribe({
+      next: imported => {
+        this.saving = false;
+        this.importResult = { count: imported.length, notes: [] };
+        this.importPreview = null;
+        this.importStatus = '';
+        this.loadSchedule();
+      },
+      error: err => {
+        this.saving = false;
+        this.importPreview = null;
+        this.importStatus = '';
+        console.error('Import failed', err);
+      }
+    });
+  }
+
   templateImportStatus = '';
- 
   async importTemplateFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -1439,10 +1590,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       const rows = await this.readImportRows(file);
       const payload = rows.map((row, index) => this.toImportedTaskPayload(row, index));
       if (!payload.length) throw new Error('The file does not contain any task rows.');
- 
-      // Réutilise la structure de tâche déjà attendue par le composant
-      // (le même format que celui produit par "Save Template").
-    const idBySnapshotWbs = new Map<string, number>();
+      const idBySnapshotWbs = new Map<string, number>();
       payload.forEach((p, index) => {
         if (p.wbsCode) idBySnapshotWbs.set(p.wbsCode, -(index + 1));
       });
@@ -1450,7 +1598,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
         if (!wbs || !wbs.includes('.')) return null;
         return wbs.substring(0, wbs.lastIndexOf('.'));
       };
- 
       const tasksForSnapshot = payload.map((p, index) => ({
         id: -(index + 1),
         parentId: idBySnapshotWbs.get(parentWbsOf(p.wbsCode) || '') ?? null,
@@ -1470,7 +1617,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
         outlineLevel: 1,
         displayOrder: index + 1
       }));
- 
       const fileName = file.name.replace(/\.(json|xlsx)$/i, '');
       this.templateImportStatus = 'Importing template...';
       this.templateService.createTemplate(this.projectId, {
@@ -1496,7 +1642,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       input.value = '';
     }
   }
-  
   private async readImportRows(file: File): Promise<Record<string, unknown>[]> {
     const filename = file.name.toLowerCase();
     assertSpreadsheetFile(file, ['.json', '.xlsx', '.xls']);
@@ -1508,16 +1653,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     if (filename.endsWith('.xlsx') || filename.endsWith('.xls')) {
       const buffer = await file.arrayBuffer();
- 
-      // Some "legacy .xls" exports (like report-generator downloads) are
-      // actually HTML tables saved with an .xls extension. SheetJS's binary
-      // parser cannot read these and throws an unhelpful internal error.
-      // Sniff the first bytes and parse as HTML when detected.
       const sniff = new TextDecoder('utf-8').decode(buffer.slice(0, 512)).trim().toLowerCase();
       if (sniff.startsWith('<html') || sniff.startsWith('<!doctype') || sniff.startsWith('<table') || sniff.startsWith('<?xml')) {
         return this.parseHtmlTableRows(new TextDecoder('utf-8').decode(buffer));
       }
- 
       let workbook;
       try {
         workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
@@ -1534,20 +1673,12 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     throw new Error('Choose a JSON, .xlsx, or .xls schedule file.');
   }
- 
-  /**
-   * Parses an HTML <table> export (title/meta rows above the real header
-   * are common — e.g. "Molisana — Schedule Export", "Exported: ...", a
-   * blank row — so this scans for the first row containing a
-   * Task/Name-like header instead of assuming row 0 is the header.
-   */
   private parseHtmlTableRows(html: string): Record<string, unknown>[] {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const table = doc.querySelector('table');
     if (!table) throw new Error('Could not find a table in this file.');
     const trs = Array.from(table.querySelectorAll('tr'));
     if (!trs.length) throw new Error('The table in this file has no rows.');
- 
     let headerIndex = -1;
     let headers: string[] = [];
     for (let i = 0; i < trs.length; i++) {
@@ -1560,7 +1691,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     }
     if (headerIndex === -1) throw new Error('Could not find a Task/Name header row in this file.');
- 
     const rows: Record<string, unknown>[] = [];
     for (let i = headerIndex + 1; i < trs.length; i++) {
       const cells = Array.from(trs[i].querySelectorAll('th,td')).map(c => (c.textContent || '').trim());
@@ -1572,7 +1702,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     assertSpreadsheetRowLimit(rows);
     return rows;
   }
-
   private toImportedTaskPayload(row: Record<string, unknown>, index: number): GmUpdateProjectTaskRequest {
     const rowNumber = index + 1;
     const value = (...headers: string[]): unknown => {
@@ -1593,7 +1722,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (!['ACTIVITY', 'SUMMARY', 'MILESTONE'].includes(taskType)) {
       throw new Error(`Import row ${rowNumber}: task type must be ACTIVITY, SUMMARY, or MILESTONE.`);
     }
-   const baselineStart = date('Baseline Start', 'Baseline Start Date', 'B.Start', 'BStart');
+    const baselineStart = date('Baseline Start', 'Baseline Start Date', 'B.Start', 'BStart');
     const baselineEnd = date('Baseline End', 'Baseline End Date', 'B.End', 'BEnd');
     const plannedStart = date('Planned Start', 'Start', 'Start Date', 'P.Start', 'PStart');
     const plannedEnd = date('Planned End', 'End', 'End Date', 'P.End', 'PEnd');
@@ -1616,7 +1745,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       actualEnd,
       durationDays: integer('duration', 'Duration', 'Duration Days', 'Baseline Duration'),
       percentComplete: integer('progress', 'Progress', 'Percent Complete', '%Done', 'PercentDone') ??  0,
-     departmentCode: text('Department', 'Department Code', 'Dept'), 
+      departmentCode: text('Department', 'Department Code', 'Dept'),
       resourceType: text('Resource Type', 'Resource'),
       active: true,
       scheduleMode: 'AUTO',
@@ -1638,7 +1767,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     return this.buildTaskUpdatePayload(task);
   }
-
   private normalizeImportedTaskDates(task: GmProjectScheduleTask): void {
     const moveToWorkingDay = (value: string | null | undefined, direction: 1 | -1): string | undefined => {
       if (!value) return undefined;
@@ -1667,11 +1795,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (this.hasInvalidDateRange(task.plannedStart, task.plannedEnd)) task.plannedEnd = task.plannedStart;
     if (this.hasInvalidDateRange(task.actualStart, task.actualEnd)) task.actualEnd = task.actualStart;
   }
-
   private normalizeImportHeader(value: string): string {
     return value.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
-
   private importInteger(value: unknown, row: number, label: string): number | undefined {
     if (value === undefined || value === null || String(value).trim() === '') return undefined;
     const parsed = typeof value === 'number' ? value : Number(String(value).trim());
@@ -1680,7 +1806,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     return parsed;
   }
-
   private importDate(value: unknown, row: number): string | undefined {
     if (value === undefined || value === null || String(value).trim() === '') return undefined;
     let date: Date | undefined;
@@ -1697,11 +1822,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (!date || Number.isNaN(date.getTime())) throw new Error(`Import row ${row}: date is invalid.`);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
-
   private dateToString(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
-
   private refreshGanttView(): void {
     this.recalculateSummaryDates();
     this.tasks = this.tasks.map(task => ({
@@ -1718,16 +1841,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   private getTaskLevel(task: GmProjectScheduleTask): number {
     return Math.max(1, (task.wbsCode || '1').split('.').length);
   }
-
   private isDescendantOf(task: GmProjectScheduleTask, parent: GmProjectScheduleTask): boolean {
     if (!task.wbsCode || !parent.wbsCode) return false;
     return task.wbsCode.startsWith(parent.wbsCode + '.');
   }
-
   private getSubtree(task: GmProjectScheduleTask): GmProjectScheduleTask[] {
     return this.tasks.filter(t => t.id === task.id || this.isDescendantOf(t, task));
   }
-
   private recalculateWbsCodes(): void {
     const childrenMap = new Map<number | null, GmProjectScheduleTask[]>();
     for (const task of this.tasks) {
@@ -1747,11 +1867,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const roots = childrenMap.get(null) ?? [];
     assignWbs(roots, '', 1);
   }
-
   private recalculateDisplayOrders(): void {
     this.tasks.forEach((task, index) => { task.displayOrder = index + 1; });
   }
-
   private recalculateSummaryDates(): void {
     const summaries = [...this.tasks]
       .filter(t => this.isSummary(t))
@@ -1771,7 +1889,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       this.recalculateDurationFromDates(summary);
     });
   }
-
   private persistScheduleStructure(): void {
     if (this.structureSaving) return;
     this.structureSaving = true;
@@ -1789,7 +1906,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     });
   }
-
   getRowId(task?: GmProjectScheduleTask | null): string {
     if (!task) return '—';
     return String(task.displayOrder ?? task.id);
@@ -1808,14 +1924,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const max = Math.max(min, containerWidth - this.minTimelineWidth - this.plannerResizerWidth);
     return { min, max };
   }
-
   private clampLeftPaneWidth(width = this.leftPaneWidth): void {
     const { min, max } = this.getLeftPaneWidthLimits();
     this.leftPaneWidth = Math.min(max, Math.max(min, width));
   }
-
-
-  
   startResize(event: MouseEvent): void {
     event.preventDefault();
     this.isResizing = true;
@@ -1847,7 +1959,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: (err) => { console.error('Failed to save template', err); }
     });
   }
-
   applyTemplate(templateId: number): void {
     const template = this.templates.find(t => t.id === templateId);
     if (!template || this.applyingTemplate) return;
@@ -1864,16 +1975,13 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     });
   }
-
   deleteTemplate(templateId: number): void {
     this.templateService.deleteTemplate(this.projectId, templateId).subscribe({
       next: () => { this.templates = this.templates.filter(t => t.id !== templateId); },
       error: (err) => { console.error('Failed to delete template', err); }
     });
   }
-
   openTemplateTab(): void { this.settingsTab = 'templates'; this.loadTemplates(); }
-
   getTemplateTaskTypeLabel(task: GmProjectScheduleTask): string {
     if (this.isSummary(task)) return 'summary';
     if (this.isMilestone(task)) return 'milestone';
@@ -1887,23 +1995,21 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.calendarWorkingDays = [1, 2, 3, 4, 5];
     this.calendarEditorOpen = true;
   }
-
   editCalendar(calendar: ProjectCalendar): void {
     this.editingCalendarId = calendar.id;
     this.calendarName = calendar.name;
     this.calendarWorkingDays = [...calendar.workingDays];
     this.calendarEditorOpen = true;
   }
-
   toggleCalendarWorkingDay(day: number, checked: boolean): void {
     this.calendarWorkingDays = checked
       ? Array.from(new Set([...this.calendarWorkingDays, day])).sort()
       : this.calendarWorkingDays.filter(value => value !== day);
   }
-
   saveCalendar(): void {
     const name = this.calendarName.trim();
     if (!name || !this.calendarWorkingDays.length) return;
+    const isDefault = this.editingCalendarId === null ? this.calendars.length === 0 : false;
     const payload = { name, workingDays: this.calendarWorkingDays, hoursPerDay: 8, startTime: '08:00', isDefault: this.editingCalendarId === null };
     const request = this.editingCalendarId === null
       ? this.calendarService.createCalendar(this.projectId, payload)
@@ -1913,20 +2019,50 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: (err) => console.error('Failed to save calendar', err)
     });
   }
-
   makeCalendarDefault(calendarId: number): void {
     this.calendarService.makeDefault(this.projectId, calendarId).subscribe({ next: () => this.loadSchedule(), error: (err) => console.error('Failed to make calendar default', err) });
   }
-
-  deleteCalendar(calendarId: number): void {
-    this.calendarService.deleteCalendar(this.projectId, calendarId).subscribe({ next: () => this.loadCalendars(), error: (err) => console.error('Failed to delete calendar', err) });
+deleteCalendar(calendarId: number): void {
+  this.calendarService.deleteCalendar(this.projectId, calendarId).subscribe({
+    next: () => {
+      this.loadCalendars();
+      this.loadSchedule();  // ✅ Recharge les tâches pour recalculer les durées
+    },
+    error: (err) => console.error('Failed to delete calendar', err)
+  });
+}
+onCalendarChange(event: Event): void {
+  const select = event.target as HTMLSelectElement;
+  const calendarId = select.value ? Number(select.value) : null;
+  
+  if (!this.selectedTask) return;
+  
+  // Mettre à jour la tâche locale
+  this.selectedTask.calendarId = calendarId;
+  this.taskForm.patchValue({ calendarId }, { emitEvent: false });
+  
+  // Recalculer la date de fin si début + durée sont définis
+  if (this.selectedTask.baselineStart && this.selectedTask.durationDays) {
+    const duration = this.selectedTask.durationDays;
+    const endDate = this.addScheduledDaysToDateStringForTask(
+      this.selectedTask.baselineStart,
+      duration - 1,
+      this.selectedTask
+    );
+    this.selectedTask.baselineEnd = endDate;
+    this.selectedTask.plannedEnd = endDate;
+    this.taskForm.patchValue({
+      baselineEnd: endDate,
+      plannedEnd: endDate
+    }, { emitEvent: false });
   }
-
+  
+  this.refreshGanttView();
+}
   getCalendarDaysLabel(days: number[]): string {
     const map: Record<number, string> = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
     return days.map(d => map[d]).join('-');
   }
-
   loadCalendars(): void {
     this.calendarService.getCalendars(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
       next: (res) => {
@@ -1940,7 +2076,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       }
     });
   }
-
   private refreshActiveWorkingDays(): void {
     const calendar = this.calendars.find(item => item.isDefault);
     const days = calendar?.workingDays?.filter(day => Number.isInteger(day) && day >= 1 && day <= 7);
@@ -1951,7 +2086,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   deleteBaseline(baselineId: number): void {
     this.baselineService.deleteBaseline(this.projectId, baselineId).subscribe({ next: () => this.loadBaselines(), error: (err) => { console.error('Failed to delete baseline', err); } });
   }
-
   openBaselineTab(): void { this.settingsTab = 'baseline'; this.loadBaselines(); }
 
   // ---------------- Task type helpers ----------------
@@ -1959,7 +2093,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   isSummary(task?: GmProjectScheduleTask | null): boolean { return ((task?.taskType) || '').toUpperCase() === 'SUMMARY'; }
   isActivity(task?: GmProjectScheduleTask | null): boolean { return ((task?.taskType) || 'ACTIVITY').toUpperCase() === 'ACTIVITY'; }
   isCustomerMilestone(task: GmProjectScheduleTask): boolean { return this.isMilestone(task) && !!task.customerMilestone; }
-
   private clearNonActivityAssignments(task: GmProjectScheduleTask): void {
     if (this.isActivity(task)) return;
     task.departmentCode = '';
@@ -1967,36 +2100,29 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     task.assignedUserId = null;
     task.assignedUserName = undefined;
   }
-
   getIndent(task: GmProjectScheduleTask): number {
     const level = task.wbsCode ? task.wbsCode.split('.').length - 1 : 0;
     return Math.max(0, level) * 16;
   }
-
   getResourceType(task: GmProjectScheduleTask): string {
     if ((task as any).resourceType) return (task as any).resourceType;
     if (task.assignedUserName) return 'USR';
     return task.departmentCode || '—';
   }
-
   getTaskLabel(task: GmProjectScheduleTask): string {
     if (this.isSummary(task)) return '';
     return task.name ?? '';
   }
-
   getSelectedTaskResourceType(): string { return this.selectedTask ? this.getResourceType(this.selectedTask) : '—'; }
-
   toggleSummary(task: GmProjectScheduleTask, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!this.isSummary(task)) return;
     if (this.collapsedTaskIds.has(task.id)) this.collapsedTaskIds.delete(task.id);
     else this.collapsedTaskIds.add(task.id);
   }
-
   get visibleTasks(): GmProjectScheduleTask[] {
     return this.tasks.filter(task => !this.isHiddenByCollapsedParent(task) && this.matchesLevelFilter(task) && this.matchesDepartmentFilter(task));
   }
-
   private isHiddenByCollapsedParent(task: GmProjectScheduleTask): boolean {
     if (!task.wbsCode) return false;
     const parts = task.wbsCode.split('.');
@@ -2036,9 +2162,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     this.timelineDays = days;
   }
-
   getTimelineWidth(): number { return this.timelineDays.length * this.dayWidth; }
-
   getTimelineMonths(): TimelineMonth[] {
     if (!this.timelineDays.length) return [];
     const months: TimelineMonth[] = [];
@@ -2054,39 +2178,32 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     });
     return months;
   }
-
   trackTimelineDay(index: number): number { return index; }
   getTimelineDayLabel(day: TimelineDay): string { return String(day.date.getDate()).padStart(2, '0'); }
   isNonWorkingDay(day: TimelineDay): boolean { return !this.isWorkingDate(day.date); }
   getTodayLineLeft(): number { return this.getLeftFromDate(this.getTodayDateString()); }
-
   getBarLeft(task: GmProjectScheduleTask): number {
     if (this.activeMode === 'actual') return this.getLeftFromDate(task.actualStart ?? task.plannedStart);
     return this.getLeftFromDate(this.getBaselineStart(task));
   }
-
   getBarWidth(task: GmProjectScheduleTask): number {
     if (this.activeMode === 'actual') return this.getWidthFromDates(task.actualStart ?? task.plannedStart, task.actualEnd ?? task.plannedEnd, task.taskType);
     return this.getWidthFromDates(this.getBaselineStart(task), this.getBaselineEnd(task), task.taskType);
   }
-
   getBaselineStart(task: GmProjectScheduleTask): string | null | undefined { return task.baselineStart ?? task.plannedStart; }
   getBaselineEnd(task: GmProjectScheduleTask): string | null | undefined { return task.baselineEnd ?? task.plannedEnd; }
   getBaselineLeft(task: GmProjectScheduleTask): number { return this.getLeftFromDate(this.getBaselineStart(task)); }
   getBaselineWidth(task: GmProjectScheduleTask): number { return this.getWidthFromDates(this.getBaselineStart(task), this.getBaselineEnd(task), task.taskType); }
   getActualLeft(task: GmProjectScheduleTask): number { return this.getLeftFromDate(task.actualStart); }
   getActualWidth(task: GmProjectScheduleTask): number { return this.getWidthFromDates(task.actualStart, task.actualEnd, task.taskType); }
-
   getMilestoneLeft(task: GmProjectScheduleTask): number {
     return this.getBarLeft(task) + ((this.dayWidth - 12) / 2);
   }
-
   hasBaseline(task: GmProjectScheduleTask): boolean { return !!this.getBaselineStart(task) && !!this.getBaselineEnd(task); }
   hasActualDates(task: GmProjectScheduleTask): boolean { return !!task.actualStart && !!task.actualEnd; }
 
   // ---------------- Drag ----------------
   canDragTask(task: GmProjectScheduleTask): boolean { return !this.isSummary(task) && !this.isMilestone(task) && (this.activeMode === 'actual' || !this.activeBaselineId) && !!task.plannedStart && !!task.plannedEnd; }
-
   startBarDrag(event: MouseEvent, task: GmProjectScheduleTask): void {
     if (event.button !== 0) return;
     if (!this.canDragTask(task)) return;
@@ -2125,7 +2242,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   }
-
   private addDaysToDateString(dateStr: string, days: number): string {
     const d = this.toDateOnly(dateStr);
     d.setDate(d.getDate() + days);
@@ -2134,7 +2250,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const dd = String(d.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }
-
   private clampDragDates(task: GmProjectScheduleTask, start: string, end: string): { start: string; end: string } {
     if (this.isMilestone(task)) return { start, end: start };
     const startDate = this.toDateOnly(start);
@@ -2154,7 +2269,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: err => console.error('Failed to update dependency', err)
     });
   }
-
   getDependencyArrows(): DependencyArrow[] {
     const arrows: DependencyArrow[] = [];
     if (!this.tasks.length || !this.timelineDays.length) return arrows;
@@ -2198,18 +2312,15 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     return arrows;
   }
-
   private getTaskVisualTop(task: GmProjectScheduleTask): number { if (this.isMilestone(task)) return 11; if (this.isSummary(task)) return 14; return 10; }
   private getTaskVisualHeight(task: GmProjectScheduleTask): number { if (this.isMilestone(task)) return 14; if (this.isSummary(task)) return 7; return 18; }
   private getTaskAnchorY(task: GmProjectScheduleTask, index: number): number { return (index * this.rowHeight) + this.getTaskVisualTop(task) + (this.getTaskVisualHeight(task) / 2); }
   private getTaskStartX(task: GmProjectScheduleTask): number { if (this.isMilestone(task)) return this.getMilestoneLeft(task) + (this.milestoneSize / 2); return this.getBarLeft(task); }
   private getTaskEndX(task: GmProjectScheduleTask): number { if (this.isMilestone(task)) return this.getMilestoneLeft(task) + (this.milestoneSize / 2); return this.getBarLeft(task) + this.getBarWidth(task); }
-
   get availablePredecessorTasks(): GmProjectScheduleTask[] {
     if (!this.selectedTask) return [];
     return this.tasks.filter(task => task.id !== this.selectedTask?.id);
   }
-
   addDependency(): void {
     if (!this.selectedTask) return;
     const predecessorTaskId = this.newDependency.predecessorTaskId;
@@ -2231,7 +2342,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: (err) => { console.error('Failed to create dependency', err); }
     });
   }
-
   removeDependency(dependencyId?: number): void {
     if (!dependencyId) return;
     const task = this.selectedTask;
@@ -2258,14 +2368,27 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: (err) => { console.error('Failed to load task resources', err); this.taskResources = []; this.supplierAssignmentIds.clear(); }
     });
   }
-
   loadSupplierOptions(taskId: number): void {
+    this.supplierOptionsLoaded = false;
+    this.supplierOptionsLoadFailed = false;
+    // Ignore a late response for a task the user has already left (fast clicks between rows)
+    const isCurrentTask = () => this.selectedTask?.id === taskId;
     this.service.getTaskSupplierOptions(this.projectId, taskId).subscribe({
-      next: suppliers => this.supplierOptions = suppliers ?? [],
-      error: err => { console.error('Failed to load supplier options', err); this.supplierOptions = []; }
+      next: suppliers => {
+        if (!isCurrentTask()) return;
+        this.supplierOptions = suppliers ?? [];
+        this.supplierOptionsLoaded = true;
+        this.supplierOptionsLoadFailed = false;
+      },
+      error: err => {
+        console.error('Failed to load supplier options', err);
+        if (!isCurrentTask()) return;
+        this.supplierOptions = [];
+        this.supplierOptionsLoaded = true;
+        this.supplierOptionsLoadFailed = true;
+      }
     });
   }
-
   addResource(): void {
     if (!this.selectedTask || !this.isActivity(this.selectedTask)) return;
     if (!this.newResource.assignedUserId) { console.error('Please select a real resource from the dropdown.'); return; }
@@ -2287,17 +2410,15 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: (err) => console.error('Failed to create task resource', err)
     });
   }
-
   saveResource(resource: TaskResourceAssignment): void {
     if (!this.selectedTask || !this.isActivity(this.selectedTask) || !resource.id) return;
     const payload: TaskResourceAssignment = { ...resource, resourceType: resource.resourceType?.trim() || undefined, assignmentName: resource.assignmentName?.trim() || undefined, quantity: resource.quantity ?? 1, unitsPercent: resource.unitsPercent ?? 100, cost: resource.cost ?? 0, assignedUserId: resource.assignedUserId ?? null };
     this.service.updateTaskResource(this.projectId, this.selectedTask.id, resource.id, payload).subscribe({ next: () => { this.loadTaskResources(this.selectedTask!.id); this.loadSchedule(); }, error: (err) => console.error('Failed to update task resource', err) });
   }
-
   getSupplierOptionsFor(resource: TaskResourceAssignment): { id: number; code: string | null; name: string; resourceTypeCodes: string[] }[] {
     const resourceType = (resource.resourceType ?? '').trim().toUpperCase();
     const linked = resourceType
-      ? this.supplierOptions.filter(supplier => supplier.resourceTypeCodes.some(code => code.toUpperCase() === resourceType))
+      ? this.supplierOptions.filter(supplier => supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === resourceType))
       : [];
     if (!resource.supplierId || linked.some(supplier => supplier.id === resource.supplierId)) {
       return linked;
@@ -2309,11 +2430,9 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       resourceTypeCodes: resourceType ? [resourceType] : []
     }, ...linked];
   }
-
   supplierLabel(supplier: { code: string | null; name: string }): string {
     return supplier.code ? `${supplier.code} - ${supplier.name}` : supplier.name;
   }
-
   onExistingSupplierChange(resource: TaskResourceAssignment, supplierId: number | null): void {
     const supplier = this.getSupplierOptionsFor(resource).find(item => item.id === Number(supplierId));
     resource.supplierId = supplierId ? Number(supplierId) : null;
@@ -2322,7 +2441,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     resource.assignmentName = supplier?.name ?? '';
     this.saveResource(resource);
   }
-
   onExistingSupplierResourceTypeChange(resource: TaskResourceAssignment, resourceType: string): void {
     resource.resourceType = resourceType;
     if (!this.supplierIsLinkedToResourceType(resource.supplierId, resourceType)) {
@@ -2334,39 +2452,41 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     }
     this.saveResource(resource);
   }
-
   isSupplierResourceAssignment(resource: TaskResourceAssignment): boolean {
     return !!resource.supplierId || (!!resource.id && this.supplierAssignmentIds.has(resource.id));
   }
-
   onNewSupplierResourceTypeChange(resourceType: string): void {
     this.newSupplier.resourceType = resourceType;
     if (!this.getNewSupplierOptions().some(option => option.id === this.newSupplier.supplierId)) {
       this.newSupplier.supplierId = null;
     }
   }
-
   getNewSupplierOptions(): { id: number; code: string | null; name: string; resourceTypeCodes: string[] }[] {
     const resourceType = (this.newSupplier.resourceType ?? '').trim().toUpperCase();
     if (!resourceType) return [];
     return this.supplierOptions.filter(supplier =>
-      supplier.resourceTypeCodes.some(code => code.toUpperCase() === resourceType));
+      supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === resourceType));
   }
-
+  /** A resource type is chosen in the new-resource row but no internal resource has that type. */
+  get showNoResourceForTypeHint(): boolean {
+    const type = (this.newResource.resourceType ?? '').trim();
+    return this.resourceOptionsLoaded && !this.resourceOptionsLoadFailed && !!type && type.toUpperCase() !== 'ALL' && this.filteredResourceOptions.length === 0;
+  }
+  /** A resource type is chosen in the new-supplier row but no active supplier is linked to it. */
+  get showNoSupplierForTypeHint(): boolean {
+    return this.supplierOptionsLoaded && !this.supplierOptionsLoadFailed && !!(this.newSupplier.resourceType ?? '').trim() && this.getNewSupplierOptions().length === 0;
+  }
   private supplierIsLinkedToResourceType(supplierId: number | null | undefined, resourceType: string | null | undefined): boolean {
     const normalizedType = (resourceType ?? '').trim().toUpperCase();
     if (!supplierId || !normalizedType) return false;
     return this.supplierOptions.some(supplier => supplier.id === supplierId
-      && supplier.resourceTypeCodes.some(code => code.toUpperCase() === normalizedType));
+      && supplier.resourceTypeCodes.some(code => (code ?? '').trim().toUpperCase() === normalizedType));
   }
-
   removeResource(assignmentId?: number): void {
     if (!this.selectedTask || !assignmentId) return;
     this.service.deleteTaskResource(this.projectId, this.selectedTask.id, assignmentId).subscribe({ next: () => { this.loadTaskResources(this.selectedTask!.id); this.loadSchedule(); }, error: (err) => console.error('Failed to delete task resource', err) });
   }
-
   getSelectedAssignedUserName(): string { return this.selectedTask?.assignedUserName || 'No user assigned'; }
-
   onNewResourceTypeChange(resourceType: string): void {
     this.newResource.resourceType = resourceType;
     this.newResource.assignedUserId = null;
@@ -2374,9 +2494,7 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (resourceType && resourceType !== 'ALL') this.filterResources();
     else this.filteredResourceOptions = [...this.resourceOptions];
   }
-
   onResourceSearch(): void { this.filterResources(); }
-
   private filterResources(): void {
     let filtered = [...this.resourceOptions];
     const selectedType = (this.newResource.resourceType ?? '').trim().toUpperCase();
@@ -2385,18 +2503,19 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (term) filtered = filtered.filter(u => (u.fullName ?? '').toLowerCase().includes(term) || (u.resourceType ?? '').toLowerCase().includes(term) || (u.departmentCode ?? '').toLowerCase().includes(term));
     this.filteredResourceOptions = filtered;
   }
-
   loadResourceOptions(): void {
     this.service.getResourceUsers(this.projectId).subscribe({
       next: (users) => {
-        this.resourceOptions = users.map(u => ({ id: u.id, fullName: u.fullName, resourceType: u.resourceType || '', departmentCode: u.departmentCode || '' }));
-        this.filteredResourceOptions = [...this.resourceOptions];
+        this.resourceOptions = (users ?? []).map(u => ({ id: u.id, fullName: u.fullName, resourceType: (u.resourceType || '').trim(), departmentCode: u.departmentCode || '' }));
+        // Keep the type already chosen in an open panel (the list can arrive after the panel was opened)
+        this.filterResources();
         this.departmentCodes = [...new Set(this.resourceOptions.map(u => u.departmentCode).filter(d => !!d))].sort();
+        this.resourceOptionsLoaded = true;
+        this.resourceOptionsLoadFailed = false;
       },
-      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; }
+      error: (err) => { console.error('Could not load resource users', err); this.resourceOptions = []; this.filteredResourceOptions = []; this.resourceOptionsLoaded = true; this.resourceOptionsLoadFailed = true; }
     });
   }
-
   onResourceSearchInput(): void {
     const term = (this.resourceSearchTerm ?? '').trim().toLowerCase();
     if (!term) { this.resourceSearchResults = []; this.showResourceDropdown = false; return; }
@@ -2406,7 +2525,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.resourceSearchResults = filtered.filter(u => (u.fullName ?? '').toLowerCase().includes(term) || (u.resourceType ?? '').toLowerCase().includes(term));
     this.showResourceDropdown = this.resourceSearchResults.length > 0;
   }
-
   selectResourceFromSearch(user: { id: number; fullName: string; resourceType: string; departmentCode: string }): void {
     this.newResource.assignedUserId = user.id;
     this.newResource.assignmentName = user.fullName;
@@ -2415,7 +2533,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.showResourceDropdown = false;
     this.resourceSearchResults = [];
   }
-
   onNewResourceUserChange(userId: number | null): void {
     if (this.selectedTask && !this.isActivity(this.selectedTask)) return;
     const user = this.resourceOptions.find(r => r.id === Number(userId));
@@ -2431,7 +2548,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       this.taskForm.patchValue({ assignedUserId: user.id, resourceType: user.resourceType, departmentCode: user.departmentCode }, { emitEvent: false });
     }
   }
-
   addSupplierAssignment(): void {
     if (!this.selectedTask || !this.isActivity(this.selectedTask)) return;
     const supplier = this.supplierOptions.find(item => item.id === Number(this.newSupplier.supplierId));
@@ -2452,31 +2568,69 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
   }
 
   // ---------------- Scroll sync ----------------
-  private syncScroll(source: HTMLElement, target: HTMLElement, axis: 'vertical' | 'horizontal'): void {
-    if (axis === 'vertical') target.scrollTop = source.scrollTop;
-    else target.scrollLeft = source.scrollLeft;
-  }
+private bindScrollSync(): void {
+  this.unbindScroll?.();
+  this.unbindScroll = undefined;
 
-  onTableScroll(): void {
-    if (!this.tableBodyScroll) return;
-    const tableBodyEl = this.tableBodyScroll.nativeElement;
-    if (this.ganttBodyScroll && !this.syncingVertical) { this.syncingVertical = true; this.syncScroll(tableBodyEl, this.ganttBodyScroll.nativeElement, 'vertical'); requestAnimationFrame(() => { this.syncingVertical = false; }); }
-    if (this.leftHeaderScroll && !this.syncingHorizontal) { this.syncingHorizontal = true; this.syncScroll(tableBodyEl, this.leftHeaderScroll.nativeElement, 'horizontal'); requestAnimationFrame(() => { this.syncingHorizontal = false; }); }
-    if (this.contextMenuOpen) this.closeContextMenu();
-  }
+  const table = this.tableRef?.nativeElement;
+  const gantt = this.ganttRef?.nativeElement;
+  if (!table || !gantt) return;
 
-  onGanttScroll(): void {
-    if (!this.ganttBodyScroll) return;
-    const ganttBodyEl = this.ganttBodyScroll.nativeElement;
-    if (this.tableBodyScroll && !this.syncingVertical) { this.syncingVertical = true; this.syncScroll(ganttBodyEl, this.tableBodyScroll.nativeElement, 'vertical'); requestAnimationFrame(() => { this.syncingVertical = false; }); }
-    if (!this.syncingHorizontal) {
-      this.syncingHorizontal = true;
-      if (this.monthHeaderScroll) this.syncScroll(ganttBodyEl, this.monthHeaderScroll.nativeElement, 'horizontal');
-      if (this.timelineHeaderScroll) this.syncScroll(ganttBodyEl, this.timelineHeaderScroll.nativeElement, 'horizontal');
-      requestAnimationFrame(() => { this.syncingHorizontal = false; });
-    }
-    if (this.contextMenuOpen) this.closeContextMenu();
-  }
+  this.zone.runOutsideAngular(() => {
+    const echo = new Map<HTMLElement, number>();
+
+    const syncTop = (src: HTMLElement, dst: HTMLElement) => {
+      const expected = echo.get(src);
+      echo.delete(src);
+      if (expected !== undefined && Math.abs(src.scrollTop - expected) < 1) return;
+      if (Math.abs(dst.scrollTop - src.scrollTop) < 1) return;
+      dst.scrollTop = src.scrollTop;
+      echo.set(dst, dst.scrollTop);
+    };
+
+    const closeMenu = () => {
+      if (this.contextMenuOpen) this.zone.run(() => this.closeContextMenu());
+    };
+
+    const onTable = () => {
+      syncTop(table, gantt);
+      const header = this.leftHeaderScroll?.nativeElement;
+      if (header) header.scrollLeft = table.scrollLeft;
+      closeMenu();
+    };
+
+    const onGantt = () => {
+      syncTop(gantt, table);
+      for (const ref of [this.monthHeaderScroll, this.timelineHeaderScroll]) {
+        if (ref) ref.nativeElement.scrollLeft = gantt.scrollLeft;
+      }
+      closeMenu();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      // zoom and horizontal scrolling stay native
+      if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const src = e.currentTarget as HTMLElement;
+      const dst = src === table ? gantt : table;
+      src.scrollTop += e.deltaMode === 1 ? e.deltaY * this.rowHeight : e.deltaY;
+      dst.scrollTop = src.scrollTop;
+    };
+
+    table.addEventListener('scroll', onTable, { passive: true });
+    gantt.addEventListener('scroll', onGantt, { passive: true });
+    table.addEventListener('wheel', onWheel, { passive: false });
+    gantt.addEventListener('wheel', onWheel, { passive: false });
+
+    this.unbindScroll = () => {
+      table.removeEventListener('scroll', onTable);
+      gantt.removeEventListener('scroll', onGantt);
+      table.removeEventListener('wheel', onWheel);
+      gantt.removeEventListener('wheel', onWheel);
+    };
+  });
+}
+
   private resetScroll(): void {
     this.leftHeaderScroll?.nativeElement.scrollTo(0, 0);
     this.tableBodyScroll?.nativeElement.scrollTo(0, 0);
@@ -2484,17 +2638,15 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     this.timelineHeaderScroll?.nativeElement.scrollTo(0, 0);
     this.ganttBodyScroll?.nativeElement.scrollTo(0, 0);
   }
-    scrollToTop(): void {
-    this.tableBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
-    this.ganttBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+ scrollToTop(): void {
+  this.tableBodyScroll?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
-  scrollToBottom(): void {
-    const tableEl = this.tableBodyScroll?.nativeElement;
-    const ganttEl = this.ganttBodyScroll?.nativeElement;
-    if (tableEl) tableEl.scrollTo({ top: tableEl.scrollHeight, behavior: 'smooth' });
-    if (ganttEl) ganttEl.scrollTo({ top: ganttEl.scrollHeight, behavior: 'smooth' });
-  }
+scrollToBottom(): void {
+  const table = this.tableBodyScroll?.nativeElement;
+  table?.scrollTo({ top: table.scrollHeight, behavior: 'smooth' });
+}
+
   // ---------------- Column sizing ----------------
   get visibleColumnTemplate(): string {
     const cols: string[] = [];
@@ -2515,7 +2667,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (this.columnVisibility.baselineEnd) cols.push('95px');
     return cols.join(' ');
   }
-
   get visibleColumnMinWidth(): number {
     let total = 0;
     if (this.columnVisibility.id) total += 52;
@@ -2545,12 +2696,10 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const totalProgress = normalTasks.reduce((sum, t) => sum + (t.percentComplete ?? 0), 0);
     this.stats.avgProgress = normalTasks.length ? Math.round(totalProgress / normalTasks.length) : 0;
   }
-
   private getLeftFromDate(value?: string | null): number {
     const dayIndex = this.getTimelineDayIndex(value);
     return dayIndex < 0 ? 0 : dayIndex * this.dayWidth;
   }
-
   loadConfiguredResourceTypes(): void {
     this.resourceConfigService.getResourceTypes().subscribe({
       next: resourceTypes => this.resourceTypes = (resourceTypes ?? [])
@@ -2560,7 +2709,6 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
       error: err => console.error('Could not load configured resource types', err)
     });
   }
-
   private getWidthFromDates(startValue?: string | null, endValue?: string | null, type?: string | null): number {
     if ((type || '').toUpperCase() === 'MILESTONE') return 12;
     if (!startValue || !endValue) return this.dayWidth;
@@ -2569,13 +2717,11 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     if (startIndex < 0 || endIndex < startIndex) return this.dayWidth;
     return (endIndex - startIndex + 1) * this.dayWidth;
   }
-
   private getTimelineDayIndex(value?: string | null): number {
     if (!value || !this.timelineDays.length) return -1;
     const dateKey = this.dateToString(this.toDateOnly(value));
     return this.timelineDays.findIndex(day => this.dateToString(day.date) === dateKey);
   }
-
   private toDateOnly(value: string): Date {
     const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     if (isoDate) return new Date(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
@@ -2584,45 +2730,36 @@ export class GmProjectSchedulePageComponent implements OnInit, OnDestroy, AfterV
     const d = new Date(value);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
   }
-
   private cloneTasks(tasks: GmProjectScheduleTask[]): GmProjectScheduleTask[] { return JSON.parse(JSON.stringify(tasks)); }
-
   normalizeTaskType(value?: string | null): string {
     const normalized = (value ?? 'ACTIVITY').toUpperCase();
     if (normalized === 'SUMMARY') return 'SUMMARY';
     if (normalized === 'MILESTONE') return 'MILESTONE';
     return 'ACTIVITY';
   }
-loadMilestoneTypes(): void {
-  console.log('Loading milestones...');
-  
-
-  this.milestoneService.getMilestoneTypes(this.projectId).subscribe({
-    next: (types) => {
-      console.log('Milestones loaded:', types);
-      this.milestoneTypes = (types ?? []).map(type => ({ 
-        ...type, 
-        id: Number(type.id),
-        shared: type.shared ?? false // Ensure shared defaults to false
-      }));
-    },
-    error: (err) => {
-      console.error('Failed to load milestone types', err);
-      this.milestoneTypes = [];
-    }
-  });
-}
-// ✅ ADD THIS GETTER
-
-get sharedMilestoneTypes(): any[] {
-  return this.milestoneTypes.filter(mt => mt.shared === true); // Everyone sees only shared in Schedule
-}
-// ✅ ADD THIS GETTER
-// ✅ ADD THESE GETTERS
-get visibleMilestoneTypes(): any[] {
-  return this.milestoneTypes; // Everyone sees ALL milestones in Settings
-}
-
+  loadMilestoneTypes(): void {
+    console.log('Loading milestones...');
+    this.milestoneService.getMilestoneTypes(this.projectId).subscribe({
+      next: (types) => {
+        console.log('Milestones loaded:', types);
+        this.milestoneTypes = (types ?? []).map(type => ({
+          ...type,
+          id: Number(type.id),
+          shared: type.shared ?? false
+        }));
+      },
+      error: (err) => {
+        console.error('Failed to load milestone types', err);
+        this.milestoneTypes = [];
+      }
+    });
+  }
+  get sharedMilestoneTypes(): any[] {
+    return this.milestoneTypes.filter(mt => mt.shared === true);
+  }
+  get visibleMilestoneTypes(): any[] {
+    return this.milestoneTypes;
+  }
   saveNewMilestoneType(): void {
     const name = this.newMilestoneType.label.trim();
     if (!name) return;
@@ -2639,10 +2776,8 @@ get visibleMilestoneTypes(): any[] {
       error: (err) => console.error('Failed to create milestone type', err)
     });
   }
-
   loadDefaultMilestones(): void {
     this.loadMilestoneTypes();
-   
     const defaultMilestones = [
       { code: 'RT', label: 'RT', letterCode: '', color: '#7FFFD4' },
       { code: 'KOM', label: 'KOM', letterCode: '', color: '#228B22' },
@@ -2681,7 +2816,6 @@ get visibleMilestoneTypes(): any[] {
       });
     });
   }
-
   deleteMilestoneType(id: number): void {
     if (!confirm('Delete this milestone type?')) return;
     this.milestoneService.deleteMilestoneType(this.projectId, id).subscribe({
@@ -2689,15 +2823,12 @@ get visibleMilestoneTypes(): any[] {
       error: (err) => console.error('Failed to delete milestone type', err)
     });
   }
-
   beginEditMilestoneType(milestoneType: any): void {
     this.editingMilestoneType = { ...milestoneType };
   }
-
   cancelMilestoneTypeEdit(): void {
     this.editingMilestoneType = null;
   }
-
   saveMilestoneTypeEdit(): void {
     const edited = this.editingMilestoneType;
     if (!edited || !edited.label?.trim()) return;
@@ -2714,46 +2845,34 @@ get visibleMilestoneTypes(): any[] {
       error: (err) => console.error('Failed to update milestone type', err)
     });
   }
-  // ✅ ADD THIS NEW METHOD:
-// ✅ ADD THIS NEW METHOD
-toggleMilestoneSharing(milestoneType: any): void {
-
-
-  const newSharedStatus = !milestoneType.shared;
-
-  // Ensure your service has this method (see step 3)
-  this.milestoneService.updateMilestoneTypeSharing(this.projectId, milestoneType.id, newSharedStatus).subscribe({
-    next: () => {
-      milestoneType.shared = newSharedStatus; // Update local state
-    },
-    error: (err) => {
-      console.error('Failed to update milestone sharing', err);
-      alert('Could not update sharing status.');
-    }
-  });
-}
-
+  toggleMilestoneSharing(milestoneType: any): void {
+    const newSharedStatus = !milestoneType.shared;
+    this.milestoneService.updateMilestoneTypeSharing(this.projectId, milestoneType.id, newSharedStatus).subscribe({
+      next: () => {
+        milestoneType.shared = newSharedStatus;
+      },
+      error: (err) => {
+        console.error('Failed to update milestone sharing', err);
+        alert('Could not update sharing status.');
+      }
+    });
+  }
   selectedMilestoneTypeId(task: GmProjectScheduleTask): number | null {
     return task.milestoneTypeId == null ? null : Number(task.milestoneTypeId);
   }
-
-  // ✅ NOUVELLE MÉTHODE CORRIGÉE pour gérer la sélection des milestones
-onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
-  if (!code) {
-    this.updateLocalTaskField(task, 'milestoneTypeId', null);
-    return;
+  onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
+    if (!code) {
+      this.updateLocalTaskField(task, 'milestoneTypeId', null);
+      return;
+    }
+    const type = this.milestoneTypes.find(item => item.code === code);
+    if (type) {
+      this.updateLocalTaskField(task, 'milestoneTypeId', type.id);
+      task.name = type.label;
+      task.color = type.color;
+    }
+    this.saveInlineTask(task);
   }
-  
-  const type = this.milestoneTypes.find(item => item.code === code);
-  if (type) {
-    this.updateLocalTaskField(task, 'milestoneTypeId', type.id);
-    task.name = type.label;
-    task.color = type.color;
-  }
-  this.saveInlineTask(task);
-}
-
-  // Ancienne méthode (gardée pour compatibilité avec d'autres parties du code)
   selectMilestoneType(task: GmProjectScheduleTask, milestoneTypeId: number | string | null): void {
     const selectedId = milestoneTypeId == null ? null : Number(milestoneTypeId);
     this.updateLocalTaskField(task, 'milestoneTypeId', selectedId);
@@ -2764,19 +2883,15 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     }
     this.saveInlineTask(task);
   }
-
   milestoneColor(task: GmProjectScheduleTask): string {
     return this.milestoneTypes.find(item => Number(item.id) === Number(task.milestoneTypeId))?.color || task.color || '#64748b';
   }
-
   formatDateForInput(value?: string | null): string { return value ?? ''; }
-
   formatDateForDisplay(value?: string | null): string {
     if (!value) return '—';
     const date = this.toDateOnly(value);
     return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
   }
-
   getTaskNameById(taskId?: number | null): string {
     if (!taskId) return '—';
     const task = this.tasks.find(t => t.id === taskId);
@@ -2792,11 +2907,9 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       error: (err) => { console.error('Failed to load templates', err); this.templates = []; }
     });
   }
-
   private parseTemplateTasks(snapshotJson: string): GmProjectScheduleTask[] {
     try { const parsed = JSON.parse(snapshotJson); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
   }
-
   getNormalizedResourceType(task: any): string { return (task?.resourceType || '').toUpperCase(); }
   getNormalizedDepartment(task: any): string { return (task?.departmentCode || '').toUpperCase(); }
   getNormalizedTaskType(task: any): string {
@@ -2804,12 +2917,10 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     if (value === 'ACTIVITY' || value === 'SUMMARY' || value === 'MILESTONE') return value;
     return 'ACTIVITY';
   }
-
   getTemplateScopeLabel(): string {
     if (this.selectedTemplateScope === 'selected' && this.selectedTask) return `Selected task: ${this.selectedTask.name || this.selectedTask.id}`;
     return 'All tasks in project';
   }
-
   setTemplateScope(scope: 'all' | 'selected'): void { this.selectedTemplateScope = scope; if (scope === 'all') this.selectedTemplateTaskIds.clear(); }
   isTemplateTaskSelected(taskId: number): boolean { return this.selectedTemplateTaskIds.has(taskId); }
   toggleTemplateTask(taskId: number, checked: boolean): void { if (checked) this.selectedTemplateTaskIds.add(taskId); else this.selectedTemplateTaskIds.delete(taskId); }
@@ -2830,24 +2941,20 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     const d = this.toDateOnly(value);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-
   private compareDateStrings(a?: string | null, b?: string | null): number {
     if (!a && !b) return 0; if (!a) return -1; if (!b) return 1;
     return this.toDateOnly(a).getTime() - this.toDateOnly(b).getTime();
   }
-
   private maxDateString(a?: string | null, b?: string | null): string | null {
     if (!a) return b ?? null; if (!b) return a ?? null;
     return this.compareDateStrings(a, b) >= 0 ? a : b;
   }
-
   private getTaskDurationDays(task: GmProjectScheduleTask, mode: 'actual' | 'baseline'): number {
     if (this.isMilestone(task)) return 0;
     const start = mode === 'actual' ? task.actualStart : task.baselineStart ?? task.plannedStart;
     const end = mode === 'actual' ? task.actualEnd : task.baselineEnd ?? task.plannedEnd;
-    return start && end ? this.calculateScheduledDurationDays(start, end) : this.normalizeDuration(task.durationDays);
+    return start && end ? this.calculateScheduledDurationDays(start, end,task) : this.normalizeDuration(task.durationDays);
   }
-
   private buildTaskUpdatePayload(task: GmProjectScheduleTask): GmUpdateProjectTaskRequest {
     const isActivity = this.isActivity(task);
     return {
@@ -2876,10 +2983,10 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       status: task.status ?? '',
       milestoneTypeId: task.milestoneTypeId ?? null,
       color: task.color ?? '',
-      assignedUserId: isActivity ? task.assignedUserId ?? undefined : undefined
+      assignedUserId: isActivity ? task.assignedUserId ?? undefined : undefined,
+      calendarId: isActivity ? task.calendarId ?? null : null 
     };
   }
-
   private recalculateTaskFromPredecessors(
     task: GmProjectScheduleTask,
     mode: 'actual' | 'baseline'
@@ -2911,11 +3018,11 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       const predEnd = predEndValue ? this.normalizeDateString(predEndValue) : predStart;
       if (!predStart && !predEnd) continue;
       switch (type) {
-        case 'SS': if (predStart) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predStart, lag)); break;
-        case 'FF': if (predEnd) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predEnd, lag)); break;
-        case 'SF': if (predStart) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predStart, lag)); break;
+        case 'SS': if (predStart) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predStart, lag,task)); break;
+        case 'FF': if (predEnd) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predEnd, lag,task)); break;
+        case 'SF': if (predStart) requiredEnd = this.maxDateString(requiredEnd, this.addScheduledDaysToDateString(predStart, lag,task)); break;
         default:
-          if (predEnd) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predEnd, lag + 1));
+          if (predEnd) requiredStart = this.maxDateString(requiredStart, this.addScheduledDaysToDateString(predEnd, lag + 1,task));
           break;
       }
     }
@@ -2926,12 +3033,12 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       if (!milestoneDate) return false;
       newStart = milestoneDate; newEnd = milestoneDate;
     } else if (requiredStart && requiredEnd) {
-      const startFromEnd = this.addScheduledDaysToDateString(requiredEnd, -(duration - 1));
+      const startFromEnd = this.addScheduledDaysToDateString(requiredEnd, -(duration - 1),task);
       newStart = this.maxDateString(requiredStart, startFromEnd);
-      newEnd = this.addScheduledDaysToDateString(newStart!, duration - 1);
-      if (this.compareDateStrings(newEnd, requiredEnd) < 0) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1)); }
-    } else if (requiredStart) { newStart = requiredStart; newEnd = this.addScheduledDaysToDateString(newStart, duration - 1); }
-    else if (requiredEnd) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1)); }
+      newEnd = this.addScheduledDaysToDateString(newStart!, duration - 1,task);
+      if (this.compareDateStrings(newEnd, requiredEnd) < 0) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1),task); }
+    } else if (requiredStart) { newStart = requiredStart; newEnd = this.addScheduledDaysToDateString(newStart, duration - 1,task); }
+    else if (requiredEnd) { newEnd = requiredEnd; newStart = this.addScheduledDaysToDateString(newEnd, -(duration - 1),task); }
     newStart = this.normalizeDateString(newStart);
     newEnd = this.normalizeDateString(newEnd);
     const changed = newStart !== oldStart || newEnd !== oldEnd;
@@ -2947,13 +3054,11 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     }
     return true;
   }
-
   private getCascadeModes(changed: 'baselineStart' | 'baselineEnd' | 'actualStart' | 'actualEnd' | 'duration'): Array<'actual' | 'baseline'> {
     if (changed === 'actualStart' || changed === 'actualEnd') return ['actual'];
     if (changed === 'baselineStart' || changed === 'baselineEnd') return ['baseline'];
     return ['actual', 'baseline'];
   }
-
   private cascadeDependentTaskDates(
     source: GmProjectScheduleTask,
     modes: Array<'actual' | 'baseline'>,
@@ -2978,18 +3083,15 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     }
     return [...changedIds];
   }
-
   private trackCascadeUpdates(taskIds: number[]): void {
     taskIds.forEach(id => this.pendingCascadeSaveIds.add(id));
   }
-
   private persistShiftedTasks(taskIds: number[]) {
     const uniqueIds = Array.from(new Set(taskIds));
     if (!uniqueIds.length) return of([]);
     const requests = uniqueIds.map(id => this.tasks.find(t => t.id === id)).filter((task): task is GmProjectScheduleTask => !!task).map(task => this.service.updateTask(this.projectId, task.id, this.buildTaskUpdatePayload(task)));
     return requests.length ? forkJoin(requests) : of([]);
   }
-
   private setupTaskFormAutoCalculations(): void {
     const baselineStartCtrl = this.taskForm.get('baselineStart');
     const baselineEndCtrl = this.taskForm.get('baselineEnd');
@@ -3024,14 +3126,12 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       }, 900);
     });
   }
-
   onProgressSliderCommit(): void {
     if (!this.selectedTask || this.taskForm.invalid) return;
     const percent = Number(this.taskForm.get('percentComplete')?.value ?? 0);
     this.taskForm.patchValue({ percentComplete: Math.max(0, Math.min(100, percent)) }, { emitEvent: false });
     this.saveTask();
   }
-
   onProgressSliderInput(): void {
     if (!this.selectedTask) return;
     const percent = Number(this.taskForm.get('percentComplete')?.value ?? 0);
@@ -3039,17 +3139,14 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     this.taskForm.patchValue({ percentComplete: safePercent }, { emitEvent: false });
     if (this.selectedTask) this.selectedTask.percentComplete = safePercent;
   }
-
   openExportModal(): void { this.exportModalOpen = true; }
   closeExportModal(): void { this.exportModalOpen = false; }
   closeExportModalOnBackdrop(event: MouseEvent): void { if ((event.target as HTMLElement).classList.contains('export-overlay')) this.closeExportModal(); }
-
   private getExportTasks(): GmProjectScheduleTask[] {
     if (this.exportScope === 'ALL') return [...this.tasks];
     if (this.exportScope === 'CUSTOMER_NO') return this.tasks.filter(task => task.customerMilestone === false);
     return [...this.tasks];
   }
-
   private downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3058,13 +3155,10 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     a.click();
     URL.revokeObjectURL(url);
   }
-
   private escapeXml(value: any): string {
     return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
-
   private formatDateForExport(value?: string | null): string { return value ?? ''; }
-
   exportAsMsProjectXml(): void {
     const exportTasks = this.getExportTasks();
     const xmlTasks = exportTasks.map((task, index) => `
@@ -3088,7 +3182,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     this.downloadBlob(new Blob([xml], { type: 'application/xml;charset=utf-8' }), `project-${this.projectId}-schedule.xml`);
     this.closeExportModal();
   }
-
   exportAsPdfReport(): void {
     const exportTasks = this.getExportTasks();
     const rowsHtml = exportTasks.map(task => `<tr><td>${task.id ?? ''}</td><td>${task.wbsCode ?? ''}</td><td>${this.escapeXml(task.name ?? '')}</td><td>${task.taskType ?? ''}</td><td>${task.departmentCode ?? ''}</td><td>${task.baselineStart ?? task.plannedStart ?? ''}</td><td>${task.baselineEnd ?? task.plannedEnd ?? ''}</td><td>${task.durationDays ?? ''}</td><td>${task.percentComplete ?? 0}%</td></tr>`).join('');
@@ -3102,7 +3195,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     printWindow.print();
     this.closeExportModal();
   }
-
   exportAsExcelCsv(): void {
     const exportTasks = this.getExportTasks();
     const headers = ['ID', 'WBS', 'Name', 'Type', 'Department', 'Resource Type', 'Customer Milestone', 'Baseline Start', 'Baseline End', 'Actual Start', 'Actual End', 'Duration', 'Percent Complete', 'Priority', 'Status', 'Schedule Mode'];
@@ -3111,17 +3203,14 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     this.downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `project-${this.projectId}-schedule.csv`);
     this.closeExportModal();
   }
-
   getAssignableResources(projectId: number): Observable<{ id: number; fullName: string; departmentCode: string }[]> {
     return new Observable(observer => { observer.next([]); observer.complete(); });
   }
-
   loadSelectedTaskHistory(): void {
     if (!this.selectedTask) return;
     this.historyLoading = true;
     this.service.getTaskHistory(this.projectId, this.selectedTask.id).subscribe({ next: (res) => { this.taskHistory = res ?? []; this.historyLoading = false; }, error: (err) => { console.error('Failed to load task history', err); this.taskHistory = []; this.historyLoading = false; } });
   }
-
   loadTaskConsole(): void {
     if (!this.selectedTask) return;
     this.consoleLoading = true;
@@ -3130,24 +3219,19 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       error: (err) => { console.error('Failed to load task console', err); this.consoleConfig = null; this.consoleLogs = []; this.consoleLoading = false; }
     });
   }
-
   setDetailTab(tab: 'general' | 'predecessors' | 'resources' | 'history' | 'console'): void {
     this.activeDetailTab = tab;
     if (tab === 'console') this.loadTaskConsole();
     if (tab === 'history') this.loadSelectedTaskHistory();
   }
-
   formatHistoryDate(value?: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
-
   toggleConsoleCheckpoint(field: 'checkpoint25' | 'checkpoint50' | 'checkpoint75'): void { if (!this.consoleConfig) return; this.consoleConfig[field] = !this.consoleConfig[field]; }
   setConsoleChannel(channel: 'APP_ALERT' | 'EMAIL' | 'BOTH'): void { if (!this.consoleConfig) return; this.consoleConfig.channel = channel; }
   toggleConsoleNotify(field: 'notifyPm' | 'notifyOwner' | 'notifyDeptManager' | 'notifyEveryone'): void { if (!this.consoleConfig) return; this.consoleConfig[field] = !this.consoleConfig[field]; }
-
   saveConsoleConfig(): void {
     if (!this.selectedTask || !this.consoleConfig) return;
     this.service.saveTaskConsoleConfig(this.projectId, this.selectedTask.id, this.consoleConfig).subscribe({ next: (saved) => { this.consoleConfig = saved; this.loadTaskConsole(); }, error: (err) => console.error('Failed to save console config', err) });
   }
-
   clearConsoleLogs(): void {
     if (!this.selectedTask) return;
     this.service.clearTaskConsoleLogs(this.projectId, this.selectedTask.id).subscribe({ next: () => { this.consoleLogs = []; }, error: (err) => console.error('Failed to clear console logs', err) });
@@ -3170,7 +3254,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       return [];
     }
   }
-
   private enrichBaseline(baseline: ProjectBaseline): ProjectBaseline {
     const tasks = this.parseBaselineTasks(baseline.snapshotJson);
     const taskCount = tasks.length;
@@ -3178,7 +3261,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     const completedCount = 0;
     return { ...baseline, tasks, taskCount, avgProgress, completedCount, active: baseline.active };
   }
-
   loadBaselines(): void {
     this.baselineService.getBaselines(this.projectId).pipe(takeUntil(this.destroy$)).subscribe({
       next: res => {
@@ -3190,7 +3272,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       error: err => console.error('Failed to load baselines', err)
     });
   }
-
   saveBaselineWithName(): void {
     const name = this.baselineName?.trim();
     this.saving = true;
@@ -3199,7 +3280,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       error: err => { this.saving = false; console.error('Failed to save baseline', err); }
     });
   }
-
   applyBaselineToSchedule(baseline: ProjectBaseline): void {
     this.saving = true;
     this.baselineService.applyBaseline(this.projectId, baseline.id).pipe(finalize(() => this.saving = false)).subscribe({
@@ -3211,25 +3291,20 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       error: err => console.error('Failed to apply baseline', err)
     });
   }
-
   private setActiveBaselineTasks(tasks: ProjectBaselineTaskSnapshot[]): void {
     this.activeBaselineTasks = new Map(tasks.map(task => [task.taskId, task]));
     this.buildTimeline();
   }
-
   renameBaseline(baseline: ProjectBaseline): void {
     const name = prompt('New baseline name:', baseline.name);
     if (!name?.trim()) return;
     this.baselineService.renameBaseline(this.projectId, baseline.id, name.trim()).subscribe({ next: () => this.loadBaselines(), error: err => console.error('Failed to rename baseline', err) });
   }
-
   toggleBaselineDetails(baseline: ProjectBaseline): void { baseline.expanded = !baseline.expanded; }
   trackBaseline(_: number, baseline: ProjectBaseline): number { return baseline.id; }
-
   getPrimaryPredecessorId(task: GmProjectScheduleTask): number | null {
     return task.dependencies?.[0]?.predecessorTaskId ?? null;
   }
-
   getAvailablePredecessors(task: GmProjectScheduleTask): GmProjectScheduleTask[] {
     const additionalPredecessors = new Set((task.dependencies ?? []).slice(1).map(dep => dep.predecessorTaskId));
     return this.tasks.filter(candidate =>
@@ -3238,7 +3313,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       && !this.hasDependencyPath(task.id, candidate.id)
     );
   }
-
   private hasDependencyPath(fromTaskId: number, targetTaskId: number): boolean {
     const successors = new Map<number, number[]>();
     this.tasks.forEach(successor => {
@@ -3259,7 +3333,6 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     }
     return false;
   }
-
   onInlinePredecessorChange(task: GmProjectScheduleTask, predecessorTaskId: number | null): void {
     const nextPredecessorId = predecessorTaskId === null ? null : Number(predecessorTaskId);
     const existing = task.dependencies?.[0];
@@ -3279,17 +3352,17 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
     const save = nextPredecessorId === null
       ? this.service.deleteDependency(this.projectId, existing!.id!)
       : existing?.id
-      ? this.service.updateDependency(this.projectId, existing.id, {
-        ...existing,
-        predecessorTaskId: nextPredecessorId,
-        successorTaskId: task.id
-      })
-      : this.service.createDependency(this.projectId, {
-        predecessorTaskId: nextPredecessorId,
-        successorTaskId: task.id,
-        dependencyType: 'FS',
-        lagDays: 0
-      });
+        ? this.service.updateDependency(this.projectId, existing.id, {
+          ...existing,
+          predecessorTaskId: nextPredecessorId,
+          successorTaskId: task.id
+        })
+        : this.service.createDependency(this.projectId, {
+          predecessorTaskId: nextPredecessorId,
+          successorTaskId: task.id,
+          dependencyType: 'FS',
+          lagDays: 0
+        });
     save.subscribe({
       next: saved => {
         if (nextPredecessorId !== null && !existing && saved) {
@@ -3306,13 +3379,28 @@ onMilestoneTypeSelect(task: GmProjectScheduleTask, code: string | null): void {
       }
     });
   }
-  // ✅ NEW: Get milestone code instead of ID for better display
-getSelectedMilestoneCode(task: GmProjectScheduleTask): string | null {
-  if (!task.milestoneTypeId || !this.milestoneTypes.length) {
-    return null;
+  getSelectedMilestoneCode(task: GmProjectScheduleTask): string | null {
+    if (!task.milestoneTypeId || !this.milestoneTypes.length) {
+      return null;
+    }
+    const type = this.milestoneTypes.find(item => Number(item.id) === Number(task.milestoneTypeId));
+    return type ? type.code : null;
   }
-  const type = this.milestoneTypes.find(item => Number(item.id) === Number(task.milestoneTypeId));
-  return type ? type.code : null;
-}
 
+  // ✅ AJOUT : TrackBy & Getters manquants
+  trackTaskById(_: number, task: GmProjectScheduleTask): number {
+    return task.id;
+  }
+
+  get groupedResourceOptions(): { type: string; users: { id: number; fullName: string; departmentCode: string; resourceType: string }[] }[] {
+    return this._groupedResourceOptions;
+  }
+
+  trackResourceGroup(_: number, group: { type: string }): string {
+    return group.type;
+  }
+
+  trackOptionById(_: number, option: { id: number }): number {
+    return option.id;
+  }
 }

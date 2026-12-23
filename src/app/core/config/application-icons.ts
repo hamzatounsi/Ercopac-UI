@@ -7,5 +7,6 @@ export const APPLICATION_ICONS = {
   myExpenses: 'receipt_long',
   myCrm: 'handshake',
   ticketing: 'confirmation_number',
-  employee: 'assignment'
+  employee: 'assignment',
+  pmo: 'stethoscope' 
 } as const;

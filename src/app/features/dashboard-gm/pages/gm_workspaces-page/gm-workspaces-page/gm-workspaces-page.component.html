@@ -1,45 +1,44 @@
 <div class="launcher-page">
-  <header class="launcher-topbar">
-    <a class="launcher-brand" routerLink="/workspace" aria-label="Projectum workspace home">projectum</a>
+  <section class="landing-hero" [attr.aria-label]="'gm.workspaces.projectumWorkspace' | translate">
+    <header class="landing-nav">
+      <a class="landing-logo" routerLink="/workspace" [attr.aria-label]="'gm.workspaces.projectumWorkspaceHome' | translate">
+        <img src="assets/branding/projectum-logo.png" alt="" />
+        <span>projectum</span>
+      </a>
+      <nav class="landing-links" [attr.aria-label]="'gm.workspaces.workspaceNavigation' | translate">
+        <a class="active" href="#applications">{{ 'gm.workspaces.applications' | translate }}</a>
+      </nav>
+      <div class="landing-account">
+       <span class="user-name">{{ currentUserName }}</span>
+      </div>
+    </header>
 
-    <nav class="launcher-nav" aria-label="Workspace navigation">
-      <a href="#applications">Apps</a>
-      <a routerLink="/workspace">Industries</a>
-      <a routerLink="/workspace">Community</a>
-      <a routerLink="/workspace">Prices</a>
-      <a routerLink="/workspace">Help</a>
-    </nav>
+    <div class="ambient-art" aria-hidden="true">
+      <span class="ambient-grid"></span><span class="ambient-glow glow-one"></span><span class="ambient-glow glow-two"></span>
+      <span class="ambient-ring ring-one"></span><span class="ambient-ring ring-two"></span><span class="ambient-line line-one"></span><span class="ambient-line line-two"></span>
+    </div>
 
-    <div class="launcher-actions">
-      <button class="launcher-action-link" type="button" (click)="logout()">Logout</button>
-      <span class="launcher-status-button" [attr.title]="currentUserName" aria-label="Authenticated user">{{ currentUserName }}</span>
-      <div class="org-identity" [attr.title]="currentOrganisationName">
-        <span class="org-identity-label">{{ organisationLabel }}</span>
-        <span class="org-identity-name">{{ currentOrganisationName }}</span>
+    <div id="applications" class="landing-content workspace-applications" aria-labelledby="applicationsTitle">
+      <div class="workspace-panel">
+        <div class="workspace-heading">
+          <span class="workspace-kicker">{{ 'gm.workspaces.projectumWorkspace' | translate }}</span>
+          <h1 id="applicationsTitle">{{ 'gm.workspaces.applications2' | translate }}</h1>
+          <p>{{ 'gm.workspaces.welcomeBackCurrentusernameEverything' | translate: { currentUserName: currentUserName || ('gm.workspaces.loggedIn' | translate) } }}</p>
+        </div>
+        <div class="launcher-app-grid">
+          <button
+            *ngFor="let app of visibleLauncherApps"
+            class="launcher-app-card"
+            type="button"
+            (click)="openApp(app)"
+            [attr.aria-label]="'Open ' + app.name">
+            <span class="launcher-icon-tile" aria-hidden="true"><span class="material-symbols-outlined">{{ app.icon }}</span></span>
+            <span class="launcher-app-name">{{ app.name }}</span>
+            <span class="app-open-label">{{ 'gm.workspaces.openWorkspace' | translate }} <span aria-hidden="true">{{ 'gm.workspaces.rarr' | translate }}</span></span>
+            <span class="sr-only">{{ 'gm.workspaces.available' | translate }}</span>
+          </button>
+        </div>
       </div>
     </div>
-  </header>
-
-  <main>
-    <section class="launcher-hero" aria-labelledby="workspaceTitle">
-      <p class="launcher-eyebrow">Projectum workspace</p>
-      <h1 id="workspaceTitle">All around <span class="launcher-title-accent">project</span></h1>
-      <p class="launcher-subtitle">Simple, efficient and enterprise-ready!</p>
-    </section>
-
-    <section id="applications" class="launcher-stage" aria-label="Available workspace applications">
-      <div class="launcher-app-grid">
-        <button
-          *ngFor="let app of visibleLauncherApps"
-          class="launcher-app-card"
-          type="button"
-          (click)="openApp(app)"
-          [attr.aria-label]="'Open ' + app.name">
-          <span class="launcher-icon-tile" aria-hidden="true"><span class="material-symbols-outlined">{{ app.icon }}</span></span>
-          <span class="launcher-app-name">{{ app.name }}</span>
-          <span class="sr-only">Available.</span>
-        </button>
-      </div>
-    </section>
-  </main>
+  </section>
 </div>

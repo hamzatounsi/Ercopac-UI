@@ -1,1 +1,392 @@
-<main class="ticket-shell" *ngIf="details as d"><button class="ghost back" routerLink="/tickets">← Back to tickets</button><p class="error" *ngIf="error">{{error}}</p><header class="ticket-head"><div><p class="eyebrow">{{d.ticket.ticketNumber}}</p><h1>{{d.ticket.subject}}</h1><p>{{d.ticket.organisationName}} · {{d.ticket.site || 'No site specified'}}</p></div><div class="head-actions"><span class="badge" [class]="'s-'+d.ticket.status.toLowerCase()">{{label(d.ticket.status)}}</span><span class="priority" [class]="'p-'+d.ticket.priority.toLowerCase()">{{d.ticket.priority}}</span><button *ngIf="d.canClose&&d.ticket.status==='RESOLVED'" class="primary" (click)="close()">Close ticket</button><button *ngIf="d.ticket.status==='RESOLVED'||d.ticket.status==='CLOSED'" class="ghost" (click)="reopen()">Reopen</button></div></header><section class="detail-card"><div class="stepper"><span *ngFor="let step of steps" [class.done]="active(step)">{{label(step)}}</span></div></section><section class="detail-grid"><div><article class="detail-card"><div class="detail-title"><h2>Conversation</h2><label *ngIf="d.canManage"><input type="checkbox" [(ngModel)]="internal"> Internal note</label></div><div class="message-list"><div class="message" *ngFor="let m of d.messages" [class.mine]="m.sender.id===d.ticket.client?.id" [class.internal]="m.internalNote"><header><b>{{m.sender.fullName}} <em *ngIf="m.internalNote">Internal</em></b><time>{{m.createdAt|date:'short'}}</time></header><p>{{m.message}}</p></div></div><div class="composer"><textarea [(ngModel)]="message" rows="3" placeholder="Write a reply…"></textarea><button class="primary" (click)="send()">Send</button></div></article><article class="detail-card"><h2>Activity history</h2><div class="activity" *ngFor="let a of d.activities"><strong>{{a.description}}</strong><small>{{a.actor?.fullName || 'System'}} · {{a.createdAt|date:'medium'}}</small></div></article></div><aside><article class="detail-card"><h2>Ticket information</h2><dl><dt>Client</dt><dd>{{d.ticket.client?.fullName || 'Not specified'}}</dd><dt>Email</dt><dd>{{d.ticket.client?.email || '—'}}</dd><dt>Category</dt><dd>{{label(d.ticket.category)}}</dd><dt>Origin</dt><dd>{{d.origin}}</dd><dt>Assigned manager</dt><dd>{{d.ticket.assignee?.fullName || 'Unassigned'}}</dd><dt>Created</dt><dd>{{d.ticket.createdAt|date:'medium'}}</dd><dt>Escalation</dt><dd>Level {{d.escalationLevel}}</dd></dl><p>{{d.description}}</p></article><article class="detail-card"><h2>Attachments</h2><label class="ghost">Upload file<input type="file" hidden (change)="file($event)"></label><ul><li *ngFor="let a of d.attachments"><a [href]="api.attachmentUrl(d.ticket.id,a.id)">{{a.originalFileName}}</a><small>{{a.fileSize/1024|number:'1.0-0'}} KB</small></li></ul></article><article class="detail-card" *ngIf="d.canManage"><h2>Lifecycle actions</h2><div class="form-actions"><button class="ghost" *ngIf="d.ticket.status==='OPEN'||d.ticket.status==='REOPENED'" (click)="change('IN_PROGRESS')">Start work</button><button class="ghost" *ngIf="d.ticket.status==='OPEN'||d.ticket.status==='IN_PROGRESS'" (click)="change('ESCALATED')">Escalate</button><button class="primary" *ngIf="d.ticket.status==='IN_PROGRESS'||d.ticket.status==='ESCALATED'" (click)="change('RESOLVED')">Resolve</button></div></article></aside></section></main><main class="ticket-shell" *ngIf="busy&&!details">Loading ticket…</main>
+<div class="state-page" *ngIf="busy && !details">{{ 'ticketing.details.loadingTicket' | translate }}</div>
+<div class="state-page error" *ngIf="!busy && !details && error">
+  {{ error }}
+  <div class="state-actions"><button class="ghost" (click)="back()">{{ 'ticketing.details.backTickets' | translate }}</button><button class="ghost" (click)="load()">{{ 'common.retry' | translate }}</button></div>
+</div>
+
+<div class="tk-page" *ngIf="details as d">
+  <!-- Header -->
+  <header class="tk-header">
+    <div class="tk-id">
+      <span class="material-symbols-outlined">assignment</span>
+      <div><small>{{ 'ticketing.details.ticket' | translate }}</small><strong>{{ d.ticket.ticketNumber }}</strong></div>
+    </div>
+    <h1 [title]="d.ticket.subject">{{ d.ticket.subject }}</h1>
+    <div class="tk-badges">
+      <app-ticket-status-badge [status]="d.ticket.statusRef"></app-ticket-status-badge>
+      <span class="priority" [ngClass]="'p-' + d.ticket.priority.toLowerCase()">{{ labels.priorityLabel(d.ticket.priority) }}</span>
+      <span class="chip">{{ originLabels[d.origin] | translate }}</span>
+      <span class="chip overdue" *ngIf="d.ticket.overdue"><span class="material-symbols-outlined">schedule</span>{{ 'ticketing.details.overdue' | translate }}</span>
+      <span class="chip locked" *ngIf="closed"><span class="material-symbols-outlined">lock</span>{{ labels.ticketStatusLabel(d.ticket) }}</span>
+    </div>
+    <div class="tk-actions">
+      <button type="button" class="ghost small" (click)="exportPdf()" [disabled]="exporting" [title]="'ticketing.details.exportPdf' | translate">
+        <span class="material-symbols-outlined">picture_as_pdf</span>{{ exporting ? ('ticketing.details.exporting' | translate) : ('ticketing.details.exportPdf2' | translate) }}
+      </button>
+      <button type="button" class="primary small" *ngIf="canResolve" (click)="resolve()" [disabled]="saving">{{ 'ticketing.details.resolve' | translate }}</button>
+      <button type="button" class="ghost small" *ngIf="closed && (d.canManage || d.canClose)" (click)="reopen()" [disabled]="saving">{{ 'ticketing.details.reopen' | translate }}</button>
+      <button type="button" class="ghost small danger-text" *ngIf="d.canDelete" (click)="deleteTicket()" [disabled]="saving" [title]="'ticketing.details.deleteTicket' | translate">
+        <span class="material-symbols-outlined">delete</span>{{ 'common.delete' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <!-- Status pipeline -->
+  <div class="pipeline-wrap" *ngIf="pipeline.length">
+    <div class="pipeline">
+      <ng-container *ngFor="let step of pipeline; let i = index; let last = last">
+        <button type="button" class="step" [ngClass]="step.state" [class.allowed]="step.allowed && !saving"
+                [disabled]="!step.allowed || saving" (click)="changeStatus(step.status)"
+                [title]="step.state === 'active' ? ('ticketing.details.currentStatus' | translate) : step.allowed ? ('ticketing.details.moveTo' | translate: { status: step.label }) : ('ticketing.details.notAvailableFrom' | translate: { status: d.ticket.statusRef?.name || '' })">
+          <span class="node">{{ step.state === 'past' ? '✓' : i + 1 }}</span>
+          <span class="step-label">{{ step.label }}</span>
+        </button>
+        <span class="line" *ngIf="!last" [class.past]="step.state === 'past'"></span>
+      </ng-container>
+    </div>
+    <p class="hint" *ngIf="d.canManage && !closed">{{ 'ticketing.details.clickHighlightedStepChange' | translate }}</p>
+  </div>
+
+  <p class="error banner" *ngIf="error" role="alert">{{ error }}</p>
+  <div class="toast" *ngIf="notice" role="status">{{ notice }}</div>
+
+  <!-- 3-column body -->
+  <div class="tk-body">
+    <!-- Left: ticket details and contact -->
+    <aside class="col-left">
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('info')">
+          <span><span class="material-symbols-outlined">description</span>{{ 'ticketing.details.ticketDetails' | translate }}</span><span class="chev">{{ collapsed['info'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body" *ngIf="!collapsed['info']">
+          <div class="field"><label>{{ 'ticketing.details.case' | translate }}</label><div class="mono">{{ d.ticket.ticketNumber }}</div></div>
+          <div class="field"><label>{{ 'ticketing.details.customer' | translate }}</label>
+            <div>
+              <span class="link" *ngIf="!editable">{{ d.ticket.customer?.name || ('ticketing.details.noCustomer' | translate) }}<small class="manual-tag" *ngIf="d.ticket.customer && d.ticket.customer.id == null">{{ 'ticketing.details.manual' | translate }}</small></span>
+              <app-select-or-manual *ngIf="editable" [label]="'ticketing.details.customer' | translate" [compact]="true" [options]="customerOptions" [selectedId]="customerManual ? null : (d.ticket.customer?.id ?? null)"
+                                    [selectedLabel]="d.ticket.customer?.name" (selectedIdChange)="setCustomer($event)" [manual]="customerManual" (manualChange)="setCustomerManual($event)"
+                                    [disabled]="saving" [noneLabel]="'ticketing.details.noCustomer' | translate" [emptyText]="'ticketing.details.noCustomersYet' | translate" [manualLabel]="'ticketing.details.enterManually' | translate" [linkedLabel]="'ticketing.details.chooseExisting' | translate">
+                <input class="inline-select" [(ngModel)]="customerDraft" [ngModelOptions]="{ standalone: true }" maxlength="180" [placeholder]="'ticketing.details.customerName' | translate" [attr.aria-label]="'ticketing.details.customerName' | translate" (keydown.enter)="saveManualCustomer()">
+                <button type="button" class="ghost small" (click)="saveManualCustomer()" [disabled]="saving || !customerDraft.trim()">{{ 'ticketing.details.saveCustomer' | translate }}</button>
+              </app-select-or-manual>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.site' | translate }}</label>
+            <div>
+              <ng-container *ngIf="!editable || !options.sites.length">{{ d.ticket.site || '—' }}</ng-container>
+              <select *ngIf="editable && options.sites.length" class="inline-select" [ngModel]="d.ticket.site || ''" (ngModelChange)="setContext({ site: $event || null })" [disabled]="saving" [attr.aria-label]="'ticketing.details.site' | translate">
+                <option value="">{{ 'ticketing.details.noSite' | translate }}</option>
+                <option *ngFor="let s of options.sites" [value]="s.name">{{ s.name }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'common.status' | translate }}</label>
+            <div>
+              <app-ticket-status-badge [status]="d.ticket.statusRef"></app-ticket-status-badge>
+              <app-ticket-status-select *ngIf="d.canManage" selectClass="inline-select" placeholder="ticketing.details.changeStatus2" [value]="null"
+                                        [exclude]="d.ticket.status" [disabled]="saving" (valueChange)="changeStatus($event)"></app-ticket-status-select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.priority' | translate }}</label>
+            <div>
+              <span *ngIf="!editable" class="priority" [ngClass]="'p-' + d.ticket.priority.toLowerCase()">{{ labels.priorityLabel(d.ticket.priority) }}</span>
+              <select *ngIf="editable" class="inline-select" [ngModel]="d.ticket.priority" (ngModelChange)="setPriority($event)" [disabled]="saving" [attr.aria-label]="'ticketing.details.priority' | translate">
+                <option *ngFor="let p of priorities" [ngValue]="p">{{ labels.priorityLabel(p) }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.origin' | translate }}</label>
+            <div>
+              <ng-container *ngIf="!editable">{{ originLabels[d.origin] | translate }}</ng-container>
+              <select *ngIf="editable" class="inline-select" [ngModel]="d.origin" (ngModelChange)="setOrigin($event)" [disabled]="saving" [attr.aria-label]="'ticketing.details.origin' | translate">
+                <option *ngFor="let o of origins" [ngValue]="o">{{ originLabels[o] | translate }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.category' | translate }}</label>
+            <div>
+              <ng-container *ngIf="!editable">{{ label(d.ticket.category) }}</ng-container>
+              <select *ngIf="editable" class="inline-select" [ngModel]="d.ticket.category" (ngModelChange)="setCategory($event)" [disabled]="saving" [attr.aria-label]="'ticketing.details.category' | translate">
+                <option *ngIf="!categories.includes(d.ticket.category)" [ngValue]="d.ticket.category">{{ label(d.ticket.category) }}</option>
+                <option *ngFor="let c of categories" [ngValue]="c">{{ label(c) }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.project' | translate }}</label>
+            <div>
+              <span *ngIf="d.ticket.project; else noProject"><span class="material-symbols-outlined">folder</span> {{ d.ticket.project.name }}<small class="manual-tag" *ngIf="d.ticket.project.id == null">{{ 'ticketing.details.manual' | translate }}</small></span>
+              <ng-template #noProject><span class="muted">{{ 'common.none' | translate }}</span></ng-template>
+              <small class="muted block" *ngIf="d.ticket.project && (d.ticket.projectNumber || d.ticket.projectYear)">
+                <ng-container *ngIf="d.ticket.projectNumber">{{ 'ticketing.details.noProjectnumber' | translate: { projectNumber: d.ticket.projectNumber } }}</ng-container><ng-container *ngIf="d.ticket.projectNumber && d.ticket.projectYear"> · </ng-container><ng-container *ngIf="d.ticket.projectYear">{{ d.ticket.projectYear }}</ng-container>
+              </small>
+              <app-select-or-manual *ngIf="editable" [label]="'ticketing.details.project' | translate" [compact]="true" [options]="projectOptions" [selectedId]="projectManual ? null : projectSelection"
+                                    [selectedLabel]="d.ticket.project?.name" (selectedIdChange)="setProject($event)" [manual]="projectManual" (manualChange)="setProjectManual($event)"
+                                    [disabled]="saving" [noneLabel]="'ticketing.details.noProject' | translate" [emptyText]="d.ticket.customer?.id ? ('ticketing.details.noProjectCustomer' | translate) : ('ticketing.details.noProjectumProject' | translate)"
+                                    [manualLabel]="'ticketing.details.enterManually' | translate" [linkedLabel]="'ticketing.details.chooseFromProjectum' | translate">
+                <input class="inline-select" [(ngModel)]="projectDraft.name" [ngModelOptions]="{ standalone: true }" maxlength="250" [placeholder]="'ticketing.details.projectName' | translate" [attr.aria-label]="'ticketing.details.projectName2' | translate">
+                <input class="inline-select" [(ngModel)]="projectDraft.number" [ngModelOptions]="{ standalone: true }" maxlength="60" [placeholder]="'ticketing.details.projectNumber' | translate" [attr.aria-label]="'ticketing.details.projectNumber' | translate">
+                <input class="inline-select" type="number" min="1900" max="2100" step="1" [(ngModel)]="projectDraft.year" [ngModelOptions]="{ standalone: true }" [placeholder]="'ticketing.details.year' | translate" [attr.aria-label]="'ticketing.details.projectYear' | translate">
+                <button type="button" class="ghost small" (click)="saveManualProject()" [disabled]="saving || !projectDraft.name.trim()">{{ 'ticketing.details.saveProject' | translate }}</button>
+              </app-select-or-manual>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.equipment' | translate }}</label>
+            <div>
+              <ng-container *ngIf="d.equipment as e; else noEquipment">
+                <span><span class="material-symbols-outlined">precision_manufacturing</span> {{ e.name }}</span>
+                <small class="muted block" *ngIf="e.serialNumber">S/N: {{ e.serialNumber }}</small>
+                <small class="muted block" *ngIf="e.typeName">{{ e.typeName }}</small>
+              </ng-container>
+              <ng-template #noEquipment><span class="muted">{{ 'common.none' | translate }}</span></ng-template>
+              <select *ngIf="editable && d.ticket.customer?.id" class="inline-select" [ngModel]="d.equipment?.id ?? null" (ngModelChange)="setContext({ equipmentId: $event })" [disabled]="saving" [attr.aria-label]="'ticketing.details.equipment' | translate">
+                <option [ngValue]="null">{{ options.equipment.length ? ('ticketing.details.noEquipment' | translate) : ('ticketing.details.noRegisteredEquipment' | translate) }}</option>
+                <option *ngFor="let e of options.equipment" [ngValue]="e.id">{{ e.name }}<ng-container *ngIf="e.serialNumber"> ({{ e.serialNumber }})</ng-container></option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>{{ 'ticketing.details.escalation' | translate }}</label><div>{{ 'ticketing.details.levelEscalationlevel' | translate: { escalationLevel: d.escalationLevel } }}</div></div>
+          <div class="field"><label>{{ 'ticketing.details.created' | translate }}</label><div class="muted">{{ d.ticket.createdAt | date:'medium' }}</div></div>
+          <div class="field"><label>{{ 'ticketing.details.lastUpdated' | translate }}</label><div class="muted">{{ d.ticket.updatedAt | date:'medium' }}</div></div>
+          <div class="field" *ngIf="d.resolvedAt"><label>{{ 'ticketing.details.resolved' | translate }}</label><div class="muted">{{ d.resolvedAt | date:'medium' }}</div></div>
+          <div class="field" *ngIf="d.closedAt"><label>{{ 'ticketing.details.closed' | translate }}</label><div class="muted">{{ d.closedAt | date:'medium' }}</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('contact')">
+          <span><span class="material-symbols-outlined">person</span>{{ 'ticketing.details.contact' | translate }}</span><span class="chev">{{ collapsed['contact'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body" *ngIf="!collapsed['contact']">
+          <ng-container *ngIf="d.ticket.client as c; else noContact">
+            <div class="person">
+              <span class="avatar client">{{ initials(c.fullName) }}</span>
+              <div><strong>{{ c.fullName | upperName }}</strong><small>{{ d.ticket.customer?.name || d.ticket.organisationName }}</small></div>
+            </div>
+            <div class="field"><label>{{ 'ticketing.details.email' | translate }}</label><div><a class="link" [href]="'mailto:' + c.email">{{ c.email }}</a></div></div>
+            <div class="field"><label>{{ 'ticketing.details.customer' | translate }}</label><div>{{ d.ticket.customer?.name || '—' }}</div></div>
+            <div class="field"><label>{{ 'ticketing.details.language' | translate }}</label><div>{{ languageName(d.clientLanguage) }}</div></div>
+          </ng-container>
+          <ng-template #noContact><p class="muted">{{ 'ticketing.details.noContactLinked' | translate }}</p></ng-template>
+
+          <!-- Contact person at the customer for this ticket -->
+          <h4 class="sub-head">{{ 'ticketing.details.contactPerson' | translate }}</h4>
+          <ng-container *ngIf="!editingContact; else contactForm">
+            <div class="field"><label>{{ 'common.name' | translate }}</label><div>{{ d.contact?.name || '—' }}</div></div>
+            <div class="field"><label>{{ 'ticketing.details.email' | translate }}</label><div><a class="link" *ngIf="d.contact?.email; else dash" [href]="'mailto:' + d.contact?.email">{{ d.contact?.email }}</a></div></div>
+            <div class="field"><label>{{ 'ticketing.details.phone' | translate }}</label><div><a class="link" *ngIf="d.contact?.phone; else dash" [href]="'tel:' + d.contact?.phone">{{ d.contact?.phone }}</a></div></div>
+            <ng-template #dash>—</ng-template>
+            <button type="button" class="ghost small" *ngIf="editable" (click)="startContactEdit()">{{ 'common.edit' | translate }}</button>
+          </ng-container>
+          <ng-template #contactForm>
+            <form class="contact-form" (ngSubmit)="saveContact()" novalidate>
+              <input class="input" name="contactName" [(ngModel)]="contactDraft.name" maxlength="150" [placeholder]="'common.name' | translate">
+              <input class="input" name="contactEmail" type="email" [(ngModel)]="contactDraft.email" maxlength="180" [placeholder]="'ticketing.details.email' | translate" [class.invalid]="contactEmailError">
+              <input class="input" name="contactPhone" type="tel" [(ngModel)]="contactDraft.phone" maxlength="60" [placeholder]="'ticketing.details.phone' | translate" [class.invalid]="contactPhoneError">
+              <span class="field-error" *ngIf="contactEmailError">{{ 'ticketing.create.invalidEmail' | translate }}</span>
+              <span class="field-error" *ngIf="contactPhoneError">{{ 'ticketing.create.invalidPhone' | translate }}</span>
+              <div class="row-actions">
+                <button type="button" class="ghost small" (click)="editingContact = false">{{ 'common.cancel' | translate }}</button>
+                <button type="submit" class="primary small" [disabled]="saving || contactEmailError || contactPhoneError">{{ 'common.save' | translate }}</button>
+              </div>
+            </form>
+          </ng-template>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Centre: problem statement and the ticket thread -->
+    <section class="col-centre">
+      <div class="problem">
+        <button type="button" class="problem-head" (click)="toggle('problem')">
+          <span>{{ 'ticketing.details.problemStatement' | translate }}</span><span class="chev">{{ collapsed['problem'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="problem-body" *ngIf="!collapsed['problem']">
+          <div class="rca-field reported">
+            <label>{{ 'ticketing.details.reportedCustomer' | translate }}</label>
+            <p>{{ d.description || ('ticketing.details.noDescriptionProvided' | translate) }}</p>
+          </div>
+          <div class="rca-field" *ngFor="let f of rcaFields">
+            <div class="rca-head">
+              <label [attr.for]="'rca-' + f.key">{{ f.label | translate }}</label>
+              <button type="button" class="icon-btn" *ngIf="editable && editing[f.key] === undefined" (click)="edit(f.key)" [title]="'ticketing.details.editField' | translate: { field: (f.label | translate) }">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+            </div>
+            <ng-container *ngIf="editing[f.key] === undefined; else editor">
+              <p [class.placeholder]="!d[f.key]">{{ d[f.key] || ((editable ? f.placeholder : 'ticketing.details.notFilledYet') | translate) }}</p>
+            </ng-container>
+            <ng-template #editor>
+              <textarea class="textarea" [id]="'rca-' + f.key" [(ngModel)]="editing[f.key]" rows="3" maxlength="4000" [placeholder]="f.placeholder | translate"></textarea>
+              <div class="rca-actions">
+                <button type="button" class="ghost small" (click)="cancelEdit(f.key)">{{ 'common.cancel' | translate }}</button>
+                <button type="button" class="primary small" (click)="saveRca(f.key)" [disabled]="saving">{{ saving ? ('ticketing.details.saving' | translate) : ('common.save' | translate) }}</button>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+
+      <div class="conv-head">
+        <div>
+          <strong>{{ 'ticketing.details.conversation' | translate }}</strong>
+          <small>{{ (publicMessages === 1 ? 'ticketing.details.messageCountOne' : 'ticketing.details.messageCountOther') | translate: { count: publicMessages } }}<ng-container *ngIf="d.ticket.client"> {{ 'ticketing.details.fullname' | translate: { fullName: d.ticket.client.fullName } }}</ng-container></small>
+        </div>
+        <div class="conv-tools">
+          <ng-container *ngIf="d.ticket.client">
+            <span class="lang-tag">{{ languageName(myLanguage) }}</span>
+            <span class="material-symbols-outlined swap">sync_alt</span>
+            <span class="lang-tag">{{ languageName(clientLanguage) }}</span>
+          </ng-container>
+          <label class="switch" *ngIf="d.ticket.client && !sameLanguage">
+            <input type="checkbox" [ngModel]="translateOn" (ngModelChange)="toggleTranslation($event)">
+            <span class="track"></span>{{ 'ticketing.details.translate' | translate }}
+          </label>
+          <span class="muted-sm" *ngIf="d.ticket.client && sameLanguage">{{ 'ticketing.details.sameLanguage' | translate }}</span>
+          <button type="button" class="ghost small" (click)="load(false)" [title]="'ticketing.details.refreshThread' | translate">{{ 'ticketing.details.refresh' | translate }}</button>
+        </div>
+      </div>
+      <p class="translate-note" *ngIf="translateOn">{{ 'ticketing.details.messagesShownMylanguageReplies' | translate: { myLanguage: languageName(myLanguage), clientLanguage: languageName(clientLanguage) } }}<span class="field-error" *ngIf="translateError"> {{ translateError }}</span></p>
+
+      <div class="conv-msgs">
+        <div class="state" *ngIf="!d.messages.length">{{ 'ticketing.details.noMessagesTicketYet' | translate }}</div>
+        <article class="msg" *ngFor="let m of d.messages" [class.client]="isClientMessage(m)" [class.internal]="m.internalNote">
+          <span class="avatar" [class.client]="isClientMessage(m)">{{ initials(m.sender.fullName) }}</span>
+          <div class="msg-body">
+            <div class="msg-meta">
+              <b>{{ m.sender.fullName | upperName }}</b>
+              <em *ngIf="m.internalNote"><span class="material-symbols-outlined">lock</span>{{ 'ticketing.details.internalNote' | translate }}</em>
+              <time>{{ m.createdAt | date:'short' }}</time>
+            </div>
+            <ng-container *ngIf="translateOn && !isMine(m); else original">
+              <p>{{ translations[m.id] || (translating.has(m.id) ? ('ticketing.details.translating' | translate) : m.message) }}</p>
+              <small class="original" *ngIf="translations[m.id] && translations[m.id] !== m.message">{{ 'ticketing.details.originalMessage' | translate: { message: m.message } }}</small>
+            </ng-container>
+            <ng-template #original><p>{{ m.message }}</p></ng-template>
+          </div>
+        </article>
+      </div>
+
+      <div class="compose" *ngIf="!closed; else closedNote">
+        <div class="tabs">
+          <button type="button" [class.active]="!internal" (click)="internal = false">{{ 'ticketing.details.reply' | translate }}</button>
+          <button type="button" *ngIf="d.canManage" [class.active]="internal" (click)="internal = true">
+            <span class="material-symbols-outlined">lock</span>{{ 'ticketing.details.internalNote' | translate }}
+          </button>
+        </div>
+        <textarea [(ngModel)]="message" rows="3" (keydown)="onKeydown($event)" [class.internal]="internal" maxlength="8000" [attr.aria-label]="'ticketing.details.message' | translate"
+                  [placeholder]="internal ? ('ticketing.details.internalNoteOnlyVisible' | translate) : (d.canManage ? ('ticketing.details.writeReplyCustomer' | translate) : ('ticketing.details.writeMessageSupportTeam' | translate))"></textarea>
+        <div class="compose-foot">
+          <span class="muted">{{ 'ticketing.details.enterSendShiftEnter' | translate }}<ng-container *ngIf="translateOn && !internal"> {{ 'ticketing.details.sentClientlanguage' | translate: { clientLanguage: languageName(clientLanguage) } }}</ng-container></span>
+          <button type="button" class="primary" (click)="send()" [disabled]="sending || !message.trim()">
+            {{ sending ? ('ticketing.details.sending' | translate) : (internal ? ('ticketing.details.addNote' | translate) : ('ticketing.details.send' | translate)) }}
+          </button>
+        </div>
+      </div>
+      <ng-template #closedNote><div class="closed-note"><span class="material-symbols-outlined">lock</span> {{ 'ticketing.details.repliesDisabled' | translate: { status: labels.ticketStatusLabel(d.ticket) } }}</div></ng-template>
+    </section>
+
+    <!-- Right: assignments, history, activities, files -->
+    <aside class="col-right">
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('assign')">
+          <span><span class="material-symbols-outlined">group</span>{{ 'ticketing.details.assignments' | translate }}</span><span class="chev">{{ collapsed['assign'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body" *ngIf="!collapsed['assign']">
+          <label class="label">{{ 'ticketing.details.h24Agent' | translate }}</label>
+          <div class="person" *ngIf="d.ticket.assignee as a; else unassigned">
+            <span class="avatar">{{ initials(a.fullName) }}</span>
+            <div><strong>{{ a.fullName | upperName }}</strong><small>{{ a.email }}</small></div>
+          </div>
+          <ng-template #unassigned><p class="danger">{{ 'ticketing.details.unassigned' | translate }}</p></ng-template>
+          <select *ngIf="editable" class="inline-select" [ngModel]="d.ticket.assignee?.id ?? null" (ngModelChange)="assignTo($event)" [disabled]="saving" [attr.aria-label]="'ticketing.details.h24Agent' | translate">
+            <option [ngValue]="null">{{ 'ticketing.details.unassigned' | translate }}</option>
+            <option *ngIf="agentOptionMissing(d.ticket.assignee?.id)" [ngValue]="d.ticket.assignee?.id">{{ d.ticket.assignee?.fullName | upperName }}</option>
+            <option *ngFor="let a of agents" [ngValue]="a.id">{{ a.fullName | upperName }}</option>
+          </select>
+
+          <label class="label l2">{{ 'ticketing.details.l2Technician' | translate }}</label>
+          <div class="person" *ngIf="d.ticket.l2Technician as t; else noL2">
+            <span class="avatar l2">{{ initials(t.fullName) }}</span>
+            <div><strong>{{ t.fullName | upperName }}</strong><small>{{ t.email }}</small></div>
+          </div>
+          <ng-template #noL2><p class="muted">{{ 'ticketing.details.noneAssigned' | translate }}</p></ng-template>
+          <ng-container *ngIf="editable">
+            <!-- Resource type first, then the L2 technicians of that type -->
+            <app-resource-employee-picker [compact]="true" [l2Only]="true" [resourceTypeId]="l2ResourceTypeId"
+                                          [employeeId]="d.ticket.l2Technician?.id ?? null" [employeeName]="d.ticket.l2Technician?.fullName"
+                                          [disabled]="saving" [employeePlaceholder]="'ticketing.details.assignL2Technician' | translate" [emptyText]="'ticketing.details.noL2TechnicianType' | translate"
+                                          (picked)="$event.id !== d.ticket.l2Technician?.id && assignL2($event.id)"></app-resource-employee-picker>
+            <button type="button" class="ghost small l2-remove" *ngIf="d.ticket.l2Technician" (click)="assignL2(null)" [disabled]="saving">{{ 'ticketing.details.removeL2Technician' | translate }}</button>
+          </ng-container>
+        </div>
+      </section>
+
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('history')">
+          <span><span class="material-symbols-outlined">history</span>{{ 'ticketing.details.historyAssignmenthistory' | translate: { assignmentHistory: assignmentHistory.length } }}</span><span class="chev">{{ collapsed['history'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body history" *ngIf="!collapsed['history']">
+          <p class="muted" *ngIf="!assignmentHistory.length">{{ 'ticketing.details.noAssignmentsYet' | translate }}</p>
+          <div class="hist-row" *ngFor="let a of assignmentHistory">
+            <span class="dot" [class.l2]="a.field === 'l2Technician'" [class.sys]="a.activityType === 'CREATED'"></span>
+            <div>
+              <div>
+                <b [class.l2-text]="a.field === 'l2Technician'">{{ a.field === 'l2Technician' ? 'L2' : a.field === 'assignee' ? 'H24' : 'SYS' }}</b>
+                → {{ a.newValue || (a.activityType === 'CREATED' ? ('ticketing.details.ticketOpened' | translate) : ('ticketing.details.unassigned' | translate)) }}
+                <span class="muted" *ngIf="a.previousValue">{{ 'ticketing.details.wasPreviousvalue' | translate: { previousValue: a.previousValue } }}</span>
+              </div>
+              <small>{{ a.actor?.fullName || ('ticketing.details.system' | translate) }} · {{ a.createdAt | date:'short' }}</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('activities')">
+          <span><span class="material-symbols-outlined">bolt</span>{{ 'ticketing.details.activitiesActivities' | translate: { activities: d.activities.length } }}</span><span class="chev">{{ collapsed['activities'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body history" *ngIf="!collapsed['activities']">
+          <p class="muted" *ngIf="!d.activities.length">{{ 'ticketing.details.noActivityYet' | translate }}</p>
+          <div class="hist-row" *ngFor="let a of d.activities">
+            <span class="dot"></span>
+            <div>
+              <div>{{ a.description }}</div>
+              <small>{{ a.actor?.fullName || ('ticketing.details.system' | translate) }} · {{ a.createdAt | date:'short' }}</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button type="button" class="card-head" (click)="toggle('files')">
+          <span><span class="material-symbols-outlined">attach_file</span>{{ 'ticketing.details.filesAttachments' | translate: { attachments: d.attachments.length } }}</span><span class="chev">{{ collapsed['files'] ? '▸' : '▾' }}</span>
+        </button>
+        <div class="card-body" *ngIf="!collapsed['files']">
+          <p class="muted" *ngIf="!d.attachments.length">{{ 'ticketing.details.noFilesAttached' | translate }}</p>
+          <ul class="files" *ngIf="d.attachments.length">
+            <li *ngFor="let a of d.attachments">
+              <!-- Opened through an authenticated blob request (plain links carry no JWT) -->
+              <button type="button" class="link file-link" (click)="openAttachment(a)" [disabled]="openingAttachment === a.id">
+                <span class="material-symbols-outlined">{{ a.contentType.startsWith('image/') ? 'image' : a.contentType.startsWith('video/') ? 'movie' : 'description' }}</span>{{ a.originalFileName }}
+              </button>
+              <small>{{ 'ticketing.details.filesizeKbFullname' | translate: { fileSize: (a.fileSize / 1024 | number:'1.0-0'), fullName: (a.uploadedBy?.fullName) } }}</small>
+            </li>
+          </ul>
+          <label class="ghost upload" *ngIf="!closed">{{ 'ticketing.details.attachFile' | translate }}<input type="file" hidden (change)="file($event)" [accept]="attachmentAccept"></label>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- Attachment viewer: images and videos inline, other files open in a new tab -->
+<div class="viewer-backdrop" *ngIf="viewer" (click)="closeViewer()">
+  <div class="viewer" (click)="$event.stopPropagation()" role="dialog" [attr.aria-label]="viewer.name">
+    <header><strong>{{ viewer.name }}</strong>
+      <a class="ghost small" [href]="viewer.safeUrl" [download]="viewer.name">{{ 'ticketing.details.download' | translate }}</a>
+      <button type="button" class="ghost small" (click)="closeViewer()">{{ 'common.close' | translate }}</button>
+    </header>
+    <img *ngIf="viewer.kind === 'image'" [src]="viewer.safeUrl" [alt]="viewer.name">
+    <video *ngIf="viewer.kind === 'video'" [src]="viewer.safeUrl" controls autoplay></video>
+  </div>
+</div>

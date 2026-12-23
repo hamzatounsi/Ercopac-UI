@@ -8,6 +8,7 @@ import { CrmIndustry, CrmUser } from '../../models/crm-detail.model';
 import { CrmPermissionsService } from '../../services/crm-permissions.service';
 import { CrmService } from '../../services/crm.service';
 import { CrmCountryService } from '../../services/crm-country.service';
+import { CrmI18nService } from 'src/app/features/dashboard-crm/services/crm-i18n.service';
 
 @Component({
   selector: 'app-crm-account-detail-page',
@@ -29,6 +30,7 @@ export class CrmAccountDetailPageComponent implements OnInit {
   error = '';
 
   constructor(
+    public i18n: CrmI18nService,
     private crm: CrmService,
     private route: ActivatedRoute,
     private router: Router,
@@ -42,26 +44,29 @@ export class CrmAccountDetailPageComponent implements OnInit {
     this.crm.getIndustries(this.orgId).subscribe(v => this.industries = v);
   }
 
-  load(): void {
-    this.loading = true;
-    forkJoin({
-      account: this.crm.getAccount(this.orgId, this.id),
-      leads: this.crm.getLeads(this.orgId, undefined, undefined, this.id),
-      opps: this.crm.getOpportunities(this.orgId, { accountId: this.id })
-    }).subscribe({
-      next: r => {
-        this.account = r.account;
-        this.form = { ...r.account };
-        this.leads = r.leads;
-        this.opportunities = r.opps;
-        this.loading = false;
-      },
-      error: e => {
-        this.error = e?.error?.message || 'Account not found.';
-        this.loading = false;
-      }
-    });
-  }
+ load(): void {
+  this.loading = true;
+  forkJoin({
+    account: this.crm.getAccount(this.orgId, this.id),
+    leads: this.crm.getLeads(this.orgId, undefined, undefined, this.id),
+    opps: this.crm.getOpportunities(this.orgId, { accountId: this.id })
+  }).subscribe({
+    next: r => {
+      console.log(' Account data received:', r.account);
+      console.log('💰 Annual Revenue:', r.account.annualRevenue);
+      
+      this.account = r.account;
+      this.form = { ...r.account };
+      this.leads = r.leads;
+      this.opportunities = r.opps;
+      this.loading = false;
+    },
+    error: e => {
+      this.error = this.i18n.error(e, 'accountDetail.accountNotFound');
+      this.loading = false;
+    }
+  });
+}
 
   save(): void {
     if (!this.form) return;
@@ -74,7 +79,7 @@ export class CrmAccountDetailPageComponent implements OnInit {
         this.saving = false;
       },
       error: e => {
-        this.error = e?.error?.message || 'Unable to save.';
+        this.error = this.i18n.error(e, 'accountDetail.unableSave');
         this.saving = false;
       }
     });
@@ -86,15 +91,18 @@ export class CrmAccountDetailPageComponent implements OnInit {
   }
 
   remove(): void {
-    if (!confirm('Delete this account?')) return;
+    if (!confirm(this.i18n.t('accountDetail.deleteAccount'))) return;
     this.crm.deleteAccount(this.orgId, this.id).subscribe({
       next: () => this.router.navigate(['/crm/accounts']),
-      error: e => this.error = e?.error?.message || 'Unable to delete account.'
+      error: e => this.error = this.i18n.error(e, 'accountDetail.unableDeleteAccount')
     });
   }
 
   money(v: number | null | undefined, c = 'EUR'): string {
-    return v ? new Intl.NumberFormat('en', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v) : '—';
+    // ✅ Vérifie explicitement null/undefined pour que 0 s'affiche correctement (ex: €0)
+    return (v !== null && v !== undefined) 
+      ? new Intl.NumberFormat('en', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v) 
+      : '—';
   }
 
   initials(): string {
