@@ -319,6 +319,8 @@
       "searchCrmRecords": "CRM-Datensätze suchen"
     },
     "leadDetail": {
+      "created": "Lead erstellt.",
+      "createdIncomplete": "Lead erstellt. Einige Angaben fehlen: Ergänzen Sie sie, sobald Sie können.",
       "activityPlaceholder": "Aktivität beschreiben…",
       "activityTitle": "Aktivität",
       "additionalInfoTitle": "Zusätzliche Informationen",
@@ -450,11 +452,12 @@
         "done": "{{count}} Felder aus der Karte ausgefüllt. Bitte vor dem Speichern prüfen.",
         "lowQuality": "Manche Texte wurden eventuell falsch gelesen (unscharfes oder kontrastarmes Bild).",
         "reviewWarning": "Bitte jedes Feld prüfen: Die Karte war schwer lesbar.",
-        "firstName": "Vorname *",
+        "firstName": "Vorname",
         "lastName": "Nachname",
         "error": {
           "failed": "Die Karte konnte nicht gelesen werden. Erneut versuchen oder das Formular manuell ausfüllen.",
-          "unreadable": "Kein Text erkannt. Versuchen Sie ein schärferes, gut beleuchtetes Foto oder füllen Sie das Formular manuell aus."
+          "unreadable": "Kein Text erkannt. Versuchen Sie ein schärferes, gut beleuchtetes Foto oder füllen Sie das Formular manuell aus.",
+          "nothingUsable": "Es konnte nichts Verwertbares gelesen werden. Geben Sie mindestens einen Namen, ein Unternehmen, eine E-Mail-Adresse oder eine Telefonnummer ein."
         },
         "account": {
           "searching": "Suche nach einem bestehenden Account…",
@@ -463,8 +466,9 @@
           "createNew": "Keiner davon, neuen Account anlegen",
           "newOption": "Neuer Account (aus der Karte)",
           "willCreate": "Kein bestehender Account passt. Beim Speichern des Leads wird ein neuer Account „{{name}}“ angelegt.",
+          "none": "Kein Unternehmen erkannt: Der Lead wird ohne Account gespeichert. Sie können ihn später einem Account zuordnen.",
           "newTitle": "Neuer Account",
-          "company": "Firmenname *",
+          "company": "Firmenname",
           "website": "Website",
           "address": "Adresse",
           "postalCode": "Postleitzahl",

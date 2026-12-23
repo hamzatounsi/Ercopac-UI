@@ -123,9 +123,16 @@ export class CrmLeadsPageComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
-    if (this.scannedCard) this.form.fullName = [this.firstName.trim(), this.lastName.trim()].filter(Boolean).join(' ');
-    const newAccount = this.needsNewAccount();
-    if (!this.form.fullName.trim() || (!this.form.accountId && !(newAccount && this.cardAccount.name.trim()))) {
+    if (this.saving) return; // a second tap while the first save is running
+    if (this.scannedCard) {
+      // Scanned card: save whatever was read; the server titles a nameless lead and leaves the account
+      // empty when the company is unknown. At least one usable field is still needed.
+      this.form.fullName = [this.firstName.trim(), this.lastName.trim()].filter(Boolean).join(' ');
+      if (!this.hasUsableCardField()) {
+        this.error = this.i18n.t('leads.scan.error.nothingUsable');
+        return;
+      }
+    } else if (!this.form.fullName.trim() || !this.form.accountId) {
       this.error = this.i18n.t('leads.error.required');
       return;
     }
@@ -149,22 +156,24 @@ export class CrmLeadsPageComponent implements OnInit, OnDestroy {
   }
 
   private submit(): void {
-    const done = (leadId: number | null) => {
+    const done = (lead: CrmLead) => {
       this.saving = false;
       this.closeForm();
-      this.router.navigate(['/crm/leads', leadId]);
+      const incomplete = !lead.accountId || !lead.email || !(lead.phone || lead.mobile);
+      this.router.navigate(['/crm/leads', lead.id], { state: { leadCreated: incomplete ? 'incomplete' : 'complete' } });
     };
     const failed = (e: unknown) => {
       this.error = this.i18n.error(e, 'leads.error.save');
       this.saving = false;
     };
-    if (this.form.accountId) {
-      this.crm.createLead(this.orgId, this.form).subscribe({ next: v => done(v.id), error: failed });
+    if (!this.scannedCard) {
+      this.crm.createLead(this.orgId, this.form).subscribe({ next: v => done(v), error: failed });
       return;
     }
-    const account: CrmCardAccountDraft = { ...this.cardAccount, name: this.cardAccount.name.trim() };
+    const account: CrmCardAccountDraft | null = this.form.accountId ? null
+      : { ...this.cardAccount, name: this.cardAccount.name.trim() };
     this.crm.createLeadFromBusinessCard(this.orgId, this.form, account).subscribe({
-      next: result => done(result.lead.id),
+      next: result => done(result.lead),
       error: e => {
         failed(e);
         // e.g. an account was created meanwhile, or several now match: show the choices again.
@@ -251,6 +260,12 @@ export class CrmLeadsPageComponent implements OnInit, OnDestroy {
   /** True when the lead will be saved with a new account built from the card. */
   needsNewAccount(): boolean {
     return !!this.scannedCard && !this.form.accountId;
+  }
+
+  /** Name, company, e-mail, phone or website: enough to find the contact again. */
+  hasUsableCardField(): boolean {
+    return [this.form.fullName, this.form.email, this.form.phone, this.form.mobile, this.cardAccount.name, this.cardAccount.website]
+      .some(value => !!value && !!value.trim()) || !!this.form.accountId;
   }
 
   selectedAccountName(): string {

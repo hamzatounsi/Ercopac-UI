@@ -319,6 +319,8 @@
       "searchCrmRecords": "Cerca nei record CRM"
     },
     "leadDetail": {
+      "created": "Lead creato.",
+      "createdIncomplete": "Lead creato. Mancano alcuni dati: completali appena possibile.",
       "activityPlaceholder": "Descrivi l'attività…",
       "activityTitle": "Attività",
       "additionalInfoTitle": "Informazioni aggiuntive",
@@ -450,11 +452,12 @@
         "done": "{{count}} campi compilati dal biglietto. Controllali prima di salvare.",
         "lowQuality": "Alcuni testi potrebbero essere stati letti male (immagine sfocata o poco contrastata).",
         "reviewWarning": "Controlla ogni campo: il biglietto era difficile da leggere.",
-        "firstName": "Nome *",
+        "firstName": "Nome",
         "lastName": "Cognome",
         "error": {
           "failed": "Impossibile leggere il biglietto. Riprova o compila il modulo manualmente.",
-          "unreadable": "Nessun testo riconosciuto. Prova una foto più nitida e ben illuminata, oppure compila il modulo manualmente."
+          "unreadable": "Nessun testo riconosciuto. Prova una foto più nitida e ben illuminata, oppure compila il modulo manualmente.",
+          "nothingUsable": "Non è stato letto nulla di utilizzabile. Inserisci almeno un nome, un'azienda, un indirizzo e-mail o un numero di telefono."
         },
         "account": {
           "searching": "Ricerca di un account esistente…",
@@ -463,8 +466,9 @@
           "createNew": "Nessuno di questi, crea un nuovo account",
           "newOption": "Nuovo account (dal biglietto)",
           "willCreate": "Nessun account esistente corrisponde. Al salvataggio del lead verrà creato un nuovo account \"{{name}}\".",
+          "none": "Nessuna azienda letta: il lead verrà salvato senza account. Potrai collegarlo a un account in seguito.",
           "newTitle": "Nuovo account",
-          "company": "Nome dell'azienda *",
+          "company": "Nome dell'azienda",
           "website": "Sito web",
           "address": "Indirizzo",
           "postalCode": "CAP",

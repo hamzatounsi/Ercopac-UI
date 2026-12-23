@@ -319,6 +319,8 @@
       "searchCrmRecords": "CRM kayıtlarında ara"
     },
     "leadDetail": {
+      "created": "Potansiyel müşteri oluşturuldu.",
+      "createdIncomplete": "Potansiyel müşteri oluşturuldu. Bazı bilgiler eksik: fırsat bulduğunuzda tamamlayın.",
       "activityPlaceholder": "Etkinliği açıklayın…",
       "activityTitle": "Etkinlik",
       "additionalInfoTitle": "Ek bilgiler",
@@ -450,11 +452,12 @@
         "done": "Karttan {{count}} alan dolduruldu. Kaydetmeden önce kontrol edin.",
         "lowQuality": "Bazı metinler yanlış okunmuş olabilir (bulanık veya düşük kontrastlı görsel).",
         "reviewWarning": "Her alanı kontrol edin: kart zor okundu.",
-        "firstName": "Ad *",
+        "firstName": "Ad",
         "lastName": "Soyad",
         "error": {
           "failed": "Kart okunamadı. Tekrar deneyin veya formu elle doldurun.",
-          "unreadable": "Hiç metin tanınmadı. Daha net ve iyi aydınlatılmış bir fotoğraf deneyin veya formu elle doldurun."
+          "unreadable": "Hiç metin tanınmadı. Daha net ve iyi aydınlatılmış bir fotoğraf deneyin veya formu elle doldurun.",
+          "nothingUsable": "Kullanılabilir bilgi okunamadı. En az bir ad, şirket, e-posta adresi veya telefon numarası girin."
         },
         "account": {
           "searching": "Mevcut bir hesap aranıyor…",
@@ -463,8 +466,9 @@
           "createNew": "Hiçbiri, yeni hesap oluştur",
           "newOption": "Yeni hesap (karttan)",
           "willCreate": "Eşleşen mevcut hesap yok. Lead kaydedildiğinde \"{{name}}\" adlı yeni bir hesap oluşturulacak.",
+          "none": "Şirket okunamadı: potansiyel müşteri hesapsız kaydedilecek. Daha sonra bir hesaba bağlayabilirsiniz.",
           "newTitle": "Yeni hesap",
-          "company": "Şirket adı *",
+          "company": "Şirket adı",
           "website": "Web sitesi",
           "address": "Adres",
           "postalCode": "Posta kodu",

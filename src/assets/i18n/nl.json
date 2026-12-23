@@ -319,6 +319,8 @@
       "searchCrmRecords": "CRM-records zoeken"
     },
     "leadDetail": {
+      "created": "Lead aangemaakt.",
+      "createdIncomplete": "Lead aangemaakt. Sommige gegevens ontbreken: vul ze aan zodra u kunt.",
       "activityPlaceholder": "Beschrijf de activiteit…",
       "activityTitle": "Activiteit",
       "additionalInfoTitle": "Aanvullende informatie",
@@ -450,11 +452,12 @@
         "done": "{{count}} velden ingevuld vanaf het kaartje. Controleer ze vóór het opslaan.",
         "lowQuality": "Sommige tekst is mogelijk verkeerd gelezen (onscherpe of contrastarme afbeelding).",
         "reviewWarning": "Controleer elk veld: het kaartje was moeilijk leesbaar.",
-        "firstName": "Voornaam *",
+        "firstName": "Voornaam",
         "lastName": "Achternaam",
         "error": {
           "failed": "Het kaartje kon niet worden gelezen. Probeer opnieuw of vul het formulier handmatig in.",
-          "unreadable": "Geen tekst herkend. Probeer een scherpere, goed belichte foto of vul het formulier handmatig in."
+          "unreadable": "Geen tekst herkend. Probeer een scherpere, goed belichte foto of vul het formulier handmatig in.",
+          "nothingUsable": "Er kon niets bruikbaars worden gelezen. Vul minstens een naam, bedrijf, e-mailadres of telefoonnummer in."
         },
         "account": {
           "searching": "Zoeken naar een bestaand account…",
@@ -463,8 +466,9 @@
           "createNew": "Geen van deze, nieuw account aanmaken",
           "newOption": "Nieuw account (van het kaartje)",
           "willCreate": "Geen bestaand account komt overeen. Bij het opslaan van de lead wordt een nieuw account \"{{name}}\" aangemaakt.",
+          "none": "Geen bedrijf gelezen: de lead wordt zonder account opgeslagen. U kunt hem later aan een account koppelen.",
           "newTitle": "Nieuw account",
-          "company": "Bedrijfsnaam *",
+          "company": "Bedrijfsnaam",
           "website": "Website",
           "address": "Adres",
           "postalCode": "Postcode",

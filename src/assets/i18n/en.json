@@ -319,6 +319,8 @@
       "searchCrmRecords": "Search CRM records"
     },
     "leadDetail": {
+      "created": "Lead created.",
+      "createdIncomplete": "Lead created. Some details are missing: complete them when you can.",
       "activityPlaceholder": "Describe the activity…",
       "activityTitle": "Activity",
       "additionalInfoTitle": "Additional information",
@@ -450,11 +452,12 @@
         "done": "{{count}} fields filled from the card. Review them before saving.",
         "lowQuality": "Some text may have been misread (blurry or low-contrast image).",
         "reviewWarning": "Check every field: the card was hard to read.",
-        "firstName": "First name *",
+        "firstName": "First name",
         "lastName": "Last name",
         "error": {
           "failed": "The card could not be read. Try again or fill in the form manually.",
-          "unreadable": "No text was recognised. Try a sharper, well-lit photo, or fill in the form manually."
+          "unreadable": "No text was recognised. Try a sharper, well-lit photo, or fill in the form manually.",
+          "nothingUsable": "Nothing usable was read. Enter at least a name, a company, an e-mail address or a phone number."
         },
         "account": {
           "searching": "Looking for an existing account…",
@@ -463,8 +466,9 @@
           "createNew": "None of these, create a new account",
           "newOption": "New account (from the card)",
           "willCreate": "No existing account matches. A new account \"{{name}}\" will be created when the lead is saved.",
+          "none": "No company was read: the lead will be saved without an account. You can link it to an account later.",
           "newTitle": "New account",
-          "company": "Company name *",
+          "company": "Company name",
           "website": "Website",
           "address": "Address",
           "postalCode": "Postal code",

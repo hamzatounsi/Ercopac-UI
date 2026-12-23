@@ -319,6 +319,8 @@
       "searchCrmRecords": "Pesquisar registros do CRM"
     },
     "leadDetail": {
+      "created": "Lead criado.",
+      "createdIncomplete": "Lead criado. Faltam alguns dados: complete-os quando puder.",
       "activityPlaceholder": "Descreva a atividade…",
       "activityTitle": "Atividade",
       "additionalInfoTitle": "Informações adicionais",
@@ -450,11 +452,12 @@
         "done": "{{count}} campos preenchidos a partir do cartão. Reveja-os antes de guardar.",
         "lowQuality": "Algum texto pode ter sido mal lido (imagem desfocada ou com pouco contraste).",
         "reviewWarning": "Verifique cada campo: o cartão era difícil de ler.",
-        "firstName": "Nome próprio *",
+        "firstName": "Nome próprio",
         "lastName": "Apelido",
         "error": {
           "failed": "Não foi possível ler o cartão. Tente novamente ou preencha o formulário manualmente.",
-          "unreadable": "Nenhum texto reconhecido. Tente uma foto mais nítida e bem iluminada, ou preencha o formulário manualmente."
+          "unreadable": "Nenhum texto reconhecido. Tente uma foto mais nítida e bem iluminada, ou preencha o formulário manualmente.",
+          "nothingUsable": "Não foi lida nenhuma informação utilizável. Introduza pelo menos um nome, uma empresa, um e-mail ou um telefone."
         },
         "account": {
           "searching": "A procurar uma conta existente…",
@@ -463,8 +466,9 @@
           "createNew": "Nenhuma destas, criar uma nova conta",
           "newOption": "Nova conta (a partir do cartão)",
           "willCreate": "Nenhuma conta existente corresponde. Será criada uma nova conta \"{{name}}\" ao guardar o lead.",
+          "none": "Nenhuma empresa foi lida: o lead será guardado sem conta. Poderá associá-lo a uma conta mais tarde.",
           "newTitle": "Nova conta",
-          "company": "Nome da empresa *",
+          "company": "Nome da empresa",
           "website": "Website",
           "address": "Morada",
           "postalCode": "Código postal",

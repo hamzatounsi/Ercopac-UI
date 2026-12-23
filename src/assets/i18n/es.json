@@ -319,6 +319,8 @@
       "searchCrmRecords": "Buscar registros del CRM"
     },
     "leadDetail": {
+      "created": "Lead creado.",
+      "createdIncomplete": "Lead creado. Faltan algunos datos: complétalos cuando puedas.",
       "activityPlaceholder": "Describa la actividad…",
       "activityTitle": "Actividad",
       "additionalInfoTitle": "Información adicional",
@@ -450,11 +452,12 @@
         "done": "{{count}} campos rellenados desde la tarjeta. Revíselos antes de guardar.",
         "lowQuality": "Puede que algún texto se haya leído mal (imagen borrosa o con poco contraste).",
         "reviewWarning": "Revise cada campo: la tarjeta era difícil de leer.",
-        "firstName": "Nombre *",
+        "firstName": "Nombre",
         "lastName": "Apellidos",
         "error": {
           "failed": "No se pudo leer la tarjeta. Inténtelo de nuevo o rellene el formulario manualmente.",
-          "unreadable": "No se reconoció ningún texto. Pruebe con una foto más nítida y bien iluminada, o rellene el formulario manualmente."
+          "unreadable": "No se reconoció ningún texto. Pruebe con una foto más nítida y bien iluminada, o rellene el formulario manualmente.",
+          "nothingUsable": "No se ha leído nada utilizable. Introduce al menos un nombre, una empresa, un correo electrónico o un teléfono."
         },
         "account": {
           "searching": "Buscando una cuenta existente…",
@@ -463,8 +466,9 @@
           "createNew": "Ninguna de estas, crear una cuenta nueva",
           "newOption": "Cuenta nueva (desde la tarjeta)",
           "willCreate": "Ninguna cuenta existente coincide. Al guardar el lead se creará una cuenta nueva «{{name}}».",
+          "none": "No se ha leído ninguna empresa: el lead se guardará sin cuenta. Podrás vincularlo a una cuenta más tarde.",
           "newTitle": "Cuenta nueva",
-          "company": "Nombre de la empresa *",
+          "company": "Nombre de la empresa",
           "website": "Sitio web",
           "address": "Dirección",
           "postalCode": "Código postal",

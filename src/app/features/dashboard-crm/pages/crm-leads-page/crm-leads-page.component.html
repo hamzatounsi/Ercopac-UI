@@ -164,6 +164,9 @@
           <div class="notice" *ngIf="cardAccount.name.trim() && cardAccountState !== 'searching'">
             {{ i18n.t('leads.scan.account.willCreate', { name: cardAccount.name.trim() }) }}
           </div>
+          <div class="notice" *ngIf="!cardAccount.name.trim() && cardAccountState !== 'searching'" data-testid="no-account">
+            {{ i18n.t('leads.scan.account.none') }}
+          </div>
           <div class="field-grid">
             <div class="field full">
               <label>{{ i18n.t('leads.scan.account.company') }}</label>

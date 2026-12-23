@@ -1,4 +1,7 @@
 <div class="crm-page" *ngIf="!loading && lead && form; else state">
+  <div class="toast" role="status" *ngIf="createdNotice" (click)="createdNotice = null" data-testid="lead-created">
+    {{ i18n.t(createdNotice === 'incomplete' ? 'leadDetail.createdIncomplete' : 'leadDetail.created') }}
+  </div>
   <header class="lead-header">
     <div class="breadcrumbs">
       <a routerLink="/crm/leads">‹ {{ i18n.t('leadDetail.backToLeads') }}</a>

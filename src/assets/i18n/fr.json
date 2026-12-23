@@ -319,6 +319,8 @@
       "searchCrmRecords": "Rechercher dans le CRM"
     },
     "leadDetail": {
+      "created": "Lead créé.",
+      "createdIncomplete": "Lead créé. Certaines informations manquent : complétez-les dès que possible.",
       "activityPlaceholder": "Décrivez l'activité…",
       "activityTitle": "Activité",
       "additionalInfoTitle": "Informations supplémentaires",
@@ -450,11 +452,12 @@
         "done": "{{count}} champs remplis depuis la carte. Vérifiez-les avant d'enregistrer.",
         "lowQuality": "Certains textes ont pu être mal lus (image floue ou peu contrastée).",
         "reviewWarning": "Vérifiez chaque champ : la carte était difficile à lire.",
-        "firstName": "Prénom *",
+        "firstName": "Prénom",
         "lastName": "Nom",
         "error": {
           "failed": "La carte n'a pas pu être lue. Réessayez ou remplissez le formulaire manuellement.",
-          "unreadable": "Aucun texte reconnu. Essayez une photo plus nette et bien éclairée, ou remplissez le formulaire manuellement."
+          "unreadable": "Aucun texte reconnu. Essayez une photo plus nette et bien éclairée, ou remplissez le formulaire manuellement.",
+          "nothingUsable": "Aucune information exploitable n'a été lue. Saisissez au moins un nom, une entreprise, une adresse e-mail ou un numéro de téléphone."
         },
         "account": {
           "searching": "Recherche d'un compte existant…",
@@ -463,8 +466,9 @@
           "createNew": "Aucun de ceux-ci, créer un nouveau compte",
           "newOption": "Nouveau compte (depuis la carte)",
           "willCreate": "Aucun compte existant ne correspond. Un nouveau compte « {{name}} » sera créé à l'enregistrement du lead.",
+          "none": "Aucune entreprise n'a été lue : le lead sera enregistré sans compte. Vous pourrez l'associer à un compte plus tard.",
           "newTitle": "Nouveau compte",
-          "company": "Nom de l'entreprise *",
+          "company": "Nom de l'entreprise",
           "website": "Site web",
           "address": "Adresse",
           "postalCode": "Code postal",

@@ -319,6 +319,8 @@
       "searchCrmRecords": "搜索 CRM 记录"
     },
     "leadDetail": {
+      "created": "线索已创建。",
+      "createdIncomplete": "线索已创建。部分信息缺失，请稍后补充。",
       "activityPlaceholder": "描述该活动…",
       "activityTitle": "活动",
       "additionalInfoTitle": "附加信息",
@@ -450,11 +452,12 @@
         "done": "已从名片填写 {{count}} 个字段。保存前请检查。",
         "lowQuality": "部分文字可能识别有误（图片模糊或对比度低）。",
         "reviewWarning": "请检查每个字段：名片较难识别。",
-        "firstName": "名 *",
+        "firstName": "名",
         "lastName": "姓",
         "error": {
           "failed": "无法识别名片。请重试或手动填写表单。",
-          "unreadable": "未识别到文字。请尝试更清晰、光线更好的照片，或手动填写表单。"
+          "unreadable": "未识别到文字。请尝试更清晰、光线更好的照片，或手动填写表单。",
+          "nothingUsable": "未读取到可用信息。请至少输入姓名、公司、电子邮件或电话号码。"
         },
         "account": {
           "searching": "正在查找现有客户…",
@@ -463,8 +466,9 @@
           "createNew": "都不是，新建客户",
           "newOption": "新客户（来自名片）",
           "willCreate": "没有匹配的现有客户。保存潜在客户时将新建客户“{{name}}”。",
+          "none": "未读取到公司：线索将在没有客户账户的情况下保存。您可以稍后将其关联到账户。",
           "newTitle": "新客户",
-          "company": "公司名称 *",
+          "company": "公司名称",
           "website": "网站",
           "address": "地址",
           "postalCode": "邮政编码",

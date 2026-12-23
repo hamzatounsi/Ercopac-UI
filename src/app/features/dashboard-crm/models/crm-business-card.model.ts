@@ -37,7 +37,9 @@ export interface CrmCardAccountDraft {
 
 export interface CrmBusinessCardSaveResult {
   lead: CrmLead;
-  accountId: number;
-  accountName: string;
+  accountId: number | null;
+  accountName: string | null;
   accountCreated: boolean;
+  /** The same card was just saved (repeated submission): this is the lead already created. */
+  alreadyCreated: boolean;
 }
