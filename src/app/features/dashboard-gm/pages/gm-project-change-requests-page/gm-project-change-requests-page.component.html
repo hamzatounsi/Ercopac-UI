@@ -3,7 +3,6 @@
   [projectName]="projectName"
   [title]="'gm.changeRequests.changeRequests' | translate"
   [subtitle]="'gm.changeRequests.evaluateApprovedChangesScope' | translate">
-  <button projectumHeaderActions class="tb-btn add" type="button" (click)="addCr()">{{ 'gm.changeRequests.addCr' | translate }}</button>
 </app-projectum-workspace-header>
 <div class="cr-shell">
   <div id="toolbar">
@@ -20,6 +19,11 @@
     <div class="tb-sep"></div>
 
     <button class="tb-btn" (click)="loadData()">{{ 'gm.changeRequests.refresh' | translate }}</button>
+   <!-- ✅ Bouton Add CR déplacé ici, dans la page -->
+  <button class="tb-btn add" type="button" (click)="addCr()">
+    <span class="material-symbols-outlined">add</span>
+    {{ 'gm.changeRequests.addCr' | translate }}
+  </button>
   </div>
 
   <div *ngIf="error" class="error-box">{{ error }}</div>

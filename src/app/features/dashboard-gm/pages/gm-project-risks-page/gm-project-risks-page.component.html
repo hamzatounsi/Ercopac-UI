@@ -1,11 +1,10 @@
 <div class="risk-shell">
-  <app-projectum-workspace-header
-    [projectId]="projectId"
-    [projectName]="projectName"
-    [title]="'gm.risks.risks' | translate"
-    [subtitle]="'gm.risks.identifyAssessManageProject' | translate">
-    <button projectumHeaderActions class="tb-btn add" type="button" (click)="addRisk()">{{ 'gm.risks.addRisk' | translate }}</button>
-  </app-projectum-workspace-header>
+<app-projectum-workspace-header
+  [projectId]="projectId"
+  [projectName]="projectName"
+  [title]="'gm.risks.risks' | translate"
+  [subtitle]="'gm.risks.identifyAssessManageProject' | translate">
+</app-projectum-workspace-header>
 
   <div id="toolbar">
     <span class="tb-lbl">{{ 'gm.risks.type' | translate }}</span>
@@ -35,7 +34,10 @@
     <button class="tb-btn" (click)="clearFilters()">{{ 'gm.risks.clear' | translate }}</button>
 
     <div class="toolbar-spacer"></div>
-
+  <button class="tb-btn add" type="button" (click)="addRisk()">
+    <span class="material-symbols-outlined">add</span>
+    {{ 'gm.risks.addRisk' | translate }}
+  </button>
     <button class="tb-btn" (click)="exportRisks()">{{ 'gm.risks.export' | translate }}</button>
     <button class="tb-btn" (click)="loadData()">{{ 'gm.risks.refresh' | translate }}</button>
     <button class="tb-btn" (click)="openApprovalMatrix()">{{ 'gm.risks.settings' | translate }}</button>

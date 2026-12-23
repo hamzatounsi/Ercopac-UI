@@ -2,7 +2,32 @@
   display: block;
   height: 100%;
 }
+/* Bouton Add Risk dans la toolbar (style CTA primaire) */
+#toolbar .tb-btn.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 
+  .material-symbols-outlined {
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.38);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+}
 .risk-shell {
   --bg: var(--pm-bg);
   --surface: var(--pm-surface);
